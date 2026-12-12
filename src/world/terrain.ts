@@ -174,7 +174,7 @@ export function buildTerrain(scene: THREE.Scene, collision: CollisionWorld): voi
   scene.add(flatShape(WORLD.islandHalf, WORLD.islandCorner, PALETTE.grass, 0));
 
   for (const zone of ZONE_DEFS) {
-    scene.add(groundDisc(zone.radius, zone.ground, 0.012));
+    scene.add(groundDisc(zone.radius, zone.ground, { x: zone.center.x, z: zone.center.z, y: 0.012 }));
   }
 
   buildHill(scene);

@@ -9,6 +9,32 @@ import * as THREE from 'three';
 import type { CosmeticState } from '../logic/data';
 import { PlayerAvatar } from '../world/player';
 
+/**
+ * Camera placement that fits an avatar's bounding box: a wizard hat or viking
+ * horns are much taller than the bare head, so a fixed distance clipped the
+ * tallest looks. The margin leaves a little air above and below.
+ */
+export function frameForBox(
+  box: THREE.Box3,
+  fovDeg: number,
+  aspect = 1,
+  margin = 1.15,
+): { position: THREE.Vector3; target: THREE.Vector3 } {
+  const bottom = Math.min(0, box.min.y);
+  const height = Math.max(0.5, box.max.y - bottom);
+  const width = Math.max(0.5, box.max.x - box.min.x);
+  const centerY = (box.max.y + bottom) / 2;
+  const halfFov = (fovDeg * Math.PI) / 360;
+  // The vertical field of view is fixed, so a tall narrow canvas sees much
+  // less horizontally; fit whichever side needs the most distance.
+  const halfWidthFov = Math.atan(Math.tan(halfFov) * Math.max(aspect, 0.2));
+  // Measure from the box's nearest face, not its centre: the front corners
+  // project wider than the centre-based estimate suggests.
+  const nearFace = Math.max(0.2, box.max.z);
+  const distance = Math.max(height / 2 / Math.tan(halfFov), width / 2 / Math.tan(halfWidthFov)) * margin + nearFace;
+  return { position: new THREE.Vector3(0, centerY, distance), target: new THREE.Vector3(0, centerY, 0) };
+}
+
 export class AvatarPreview {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -26,8 +52,7 @@ export class AvatarPreview {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-    this.camera.position.set(0, 1.3, 3.3);
-    this.camera.lookAt(0, 0.95, 0);
+    this.frameAvatar();
 
     const hemi = new THREE.HemisphereLight('#fff4dd', '#c9b08a', 2.6);
     const key = new THREE.DirectionalLight('#fff1d6', 2.4);
@@ -53,6 +78,14 @@ export class AvatarPreview {
 
   setLook(state: CosmeticState): void {
     this.avatar.setLook(state);
+    this.frameAvatar();
+  }
+
+  /** Fits the camera to whatever is worn. */
+  private frameAvatar(): void {
+    const frame = frameForBox(new THREE.Box3().setFromObject(this.avatar.root), this.camera.fov, this.camera.aspect);
+    this.camera.position.copy(frame.position);
+    this.camera.lookAt(frame.target);
   }
 
   refreshSize(): void {

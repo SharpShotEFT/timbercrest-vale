@@ -176,6 +176,12 @@ export const CROPS: Record<CropId, CropDef> = {
   goldenMelon: { id: 'goldenMelon', name: 'Golden Melon', growthDays: 8, sellPrice: 150, stamina: 45, seedPrice: 50, color: '#f2c14e' },
 };
 
+// Seed ids are derived from the crops, so their names are too: without this
+// the inventory and shops would show raw ids such as `turnipSeed`.
+for (const crop of Object.values(CROPS)) {
+  ITEM_NAMES[`${crop.id}Seed`] = `${crop.name} Seeds`;
+}
+
 // ---------------------------------------------------------------------------
 // Costs and wallets
 // ---------------------------------------------------------------------------

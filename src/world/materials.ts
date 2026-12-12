@@ -36,11 +36,19 @@ export function solid(geometry: THREE.BufferGeometry, material: THREE.Material):
   return mesh;
 }
 
-/** A flat disc lying on the ground, useful for zone tints and plazas. */
-export function groundDisc(radius: number, color: string, y = 0.01, segments = 32): THREE.Mesh {
+/**
+ * A flat disc lying on the ground, useful for zone tints and plazas. It sits
+ * at (x, z) in world space: callers pass their zone or plaza centre, since a
+ * disc left at the origin would land in the river instead of under the zone.
+ */
+export function groundDisc(
+  radius: number,
+  color: string,
+  { x = 0, z = 0, y = 0.01, segments = 32 }: { x?: number; z?: number; y?: number; segments?: number } = {},
+): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, segments), flat(color));
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = y;
+  mesh.position.set(x, y, z);
   mesh.receiveShadow = true;
   return mesh;
 }

@@ -213,8 +213,8 @@ export function buildMarket(scene: THREE.Scene, collision: CollisionWorld): Mark
   const group = new THREE.Group();
   scene.add(group);
 
-  group.add(groundDisc(13, PALETTE.cobble, 0.02, 40));
-  const inner = groundDisc(8.5, '#b6afa6', 0.03, 36);
+  group.add(groundDisc(13, PALETTE.cobble, { x: MARKET_CENTER.x, z: MARKET_CENTER.z, y: 0.02, segments: 40 }));
+  const inner = groundDisc(8.5, '#b6afa6', { x: MARKET_CENTER.x, z: MARKET_CENTER.z, y: 0.03, segments: 36 });
   group.add(inner);
   for (let i = 0; i < 20; i += 1) {
     const angle = (i / 20) * Math.PI * 2;

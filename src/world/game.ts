@@ -291,10 +291,14 @@ export class TimbercrestGame {
   };
 
   private update(dt: number): void {
-    if (this.ui.isModalOpen) {
-      // A shop is open: the world keeps living but the player is frozen.
+    if (this.ui.isModalOpen || this.quickSell.isOpen) {
+      // A shop or the shipping bin is open: the world keeps living but the
+      // player is frozen, so clicks in the panel never swing the tool behind it.
       this.drainInput();
-      while (this.input.consume('escape') > 0) this.ui.handleEscape();
+      while (this.input.consume('escape') > 0) {
+        if (this.ui.handleEscape()) continue;
+        if (this.quickSell.isOpen) this.quickSell.close();
+      }
     } else {
       this.cameraController.handleInput(this.input, dt);
       this.player.update(dt);

@@ -151,9 +151,14 @@ function craftingBench(width: number): StructureModel {
   return { group };
 }
 
-/** A structure model at the origin, footprint centred on x/z. */
-export function buildStructureMesh(type: Exclude<BuildingId, 'cottage'>, rotation: 0 | 1 | 2 | 3): StructureModel {
-  const footprint = footprintOf(type, rotation);
+/**
+ * A structure model at the origin, footprint centred on x/z. The model is
+ * always built along x at the unrotated width: callers rotate the whole group
+ * by `rotation`, so taking the rotated footprint here too would shrink a 2x1
+ * building to half length at 90 and 270 degrees.
+ */
+export function buildStructureMesh(type: Exclude<BuildingId, 'cottage'>): StructureModel {
+  const footprint = footprintOf(type, 0);
   const width = footprint.w * BUILD_CELL;
   switch (type) {
     case 'fence':
@@ -203,7 +208,7 @@ export class BuildingsManager {
     for (const building of buildings) {
       const footprint = footprintOf(building.type, building.rotation);
       const center = buildCellCenter(building.x, building.y, footprint.w, footprint.h);
-      const model = buildStructureMesh(building.type as Exclude<BuildingId, 'cottage'>, building.rotation);
+      const model = buildStructureMesh(building.type as Exclude<BuildingId, 'cottage'>);
       model.group.position.set(center.x, 0, center.z);
       model.group.rotation.y = (building.rotation * Math.PI) / 2;
       this.root.add(model.group);

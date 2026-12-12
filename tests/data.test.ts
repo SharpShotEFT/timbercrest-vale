@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CROPS,
+  ITEM_NAMES,
   addItems,
   canAfford,
   countItem,
@@ -33,6 +34,13 @@ describe('item helpers', () => {
   it('round-trips seed ids and crop ids', () => {
     for (const crop of Object.keys(CROPS) as Array<keyof typeof CROPS>) {
       expect(cropFromSeed(seedId(crop))).toBe(crop);
+    }
+  });
+
+  it('names every seed instead of falling back to its id', () => {
+    for (const crop of Object.values(CROPS)) {
+      const name = ITEM_NAMES[seedId(crop.id)];
+      expect(name).toBe(`${crop.name} Seeds`);
     }
   });
 

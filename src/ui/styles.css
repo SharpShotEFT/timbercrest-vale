@@ -249,7 +249,8 @@
   position: relative;
   width: 56px;
   height: 56px;
-  padding: 4px;
+  /* Top padding keeps the icon and label clear of the corner badges. */
+  padding: 14px 4px 3px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -275,8 +276,8 @@
 }
 
 .tv-slot svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
 
 .tv-slot-label {
@@ -284,7 +285,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   line-height: 1.1;
 }
@@ -300,21 +301,24 @@
 
 .tv-slot-count {
   position: absolute;
+  top: 1px;
   right: 3px;
-  bottom: 2px;
-  min-width: 16px;
-  padding: 1px 4px;
+  min-width: 14px;
+  padding: 1px 3px;
   border-radius: 999px;
   background: var(--ink);
   color: #fff8eb;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
+  line-height: 1.1;
   text-align: center;
 }
 
+/* Shares the top-right corner with the count: tools show a tier, seeds and
+   food show a count, never both. */
 .tv-slot-tier {
   position: absolute;
-  top: 4px;
+  top: 3px;
   right: 5px;
   width: 7px;
   height: 7px;
@@ -586,7 +590,7 @@
 
 .tv-modal {
   width: min(760px, 100%);
-  max-height: min(86vh, 720px);
+  max-height: min(94vh, 780px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -601,7 +605,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px;
+  padding: 12px 16px;
   border-bottom: 2px solid var(--line);
 }
 
@@ -634,20 +638,20 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
-  padding: 16px;
+  padding: 12px;
 }
 
 .tv-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  gap: 8px;
 }
 
 .tv-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 10px;
   border: 2px solid var(--line);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.26);
@@ -782,27 +786,38 @@
 .tv-stats {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 }
 
+/* Each stat is two lines: its full name and numbers, then the bar with the
+   gain beside it. A single line squeezed the bar to a few pixels in a card. */
 .tv-stat {
   display: grid;
-  grid-template-columns: 104px 1fr 52px;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'name name'
+    'bar value';
   align-items: center;
-  gap: 8px;
+  gap: 2px 6px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .tv-stat-name {
+  grid-area: name;
   color: var(--ink-soft);
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tv-stat-value {
+  grid-area: value;
+  min-width: 34px;
   text-align: right;
+  font-size: 11px;
   font-weight: 800;
   color: var(--ink-soft);
 }
@@ -812,8 +827,9 @@
 }
 
 .tv-bar {
+  grid-area: bar;
   position: relative;
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
   background: rgba(59, 42, 30, 0.16);
   overflow: hidden;

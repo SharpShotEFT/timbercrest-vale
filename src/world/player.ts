@@ -77,6 +77,9 @@ export class PlayerAvatar {
     torso.position.y = 0.72;
     torso.castShadow = true;
     this.body.add(torso);
+    // Outfit extras are modelled around the torso centre (collars above it,
+    // cuffs and coat tails below), so the anchor must sit at torso height.
+    this.outfitAnchor.position.y = 0.72;
     const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 8), this.outfitMaterial);
     skirt.position.y = 0.5;
     skirt.castShadow = true;

@@ -25,7 +25,6 @@ export function costLabel(cost: Cost): string {
 
 export class BuildPalette {
   readonly root: HTMLElement;
-  private active = false;
   private selected: BuildingId | null = null;
 
   constructor(private readonly deps: BuildPaletteDeps) {
@@ -34,11 +33,11 @@ export class BuildPalette {
   }
 
   setActive(active: boolean, selected: BuildingId | null): void {
-    const changed = active !== this.active || selected !== this.selected;
-    this.active = active;
     this.selected = selected;
     this.root.classList.toggle('tv-hidden', !active);
-    if (changed && active) this.render();
+    // Always redraw while open: the cottage card is re-emitted after an
+    // upgrade with the same selection, and its tier text has changed.
+    if (active) this.render();
   }
 
   render(): void {

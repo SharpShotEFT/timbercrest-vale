@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { defaultCosmetics } from '../src/logic/data';
 import { CollisionWorld, overlaps, pushOut } from '../src/world/collision';
 import { Hotbar, HOTBAR_SLOTS } from '../src/world/hotbar';
-import { insideIsland, zoneAt } from '../src/world/constants';
+import { BUILD_CELL, insideIsland, zoneAt } from '../src/world/constants';
 import { quarryHeightAt } from '../src/world/terrain';
+import { groundDisc } from '../src/world/materials';
+import { buildStructureMesh } from '../src/world/buildings';
+import { PlayerAvatar } from '../src/world/player';
+import { frameForBox } from '../src/ui/avatarPreview';
 
 describe('collision world', () => {
   it('pushes a circle out of another circle', () => {
@@ -56,6 +62,38 @@ describe('hotbar', () => {
   });
 });
 
+function boxCorners(box: THREE.Box3): THREE.Vector3[] {
+  const corners: THREE.Vector3[] = [];
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
+    }
+  }
+  return corners;
+}
+
+describe('preview framing', () => {
+  it('fits a wizard hat and fairy wings inside the preview camera', () => {
+    const avatar = new PlayerAvatar();
+    const look = defaultCosmetics();
+    avatar.setLook({ ...look, equipped: { hat: 'hat_wizard', outfit: 'outfit_royalCoat', back: 'back_fairyWings' } });
+    avatar.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(avatar.root);
+    // The preview canvas on a 1280x720 screen is about 268x444.
+    const frame = frameForBox(box, 32, 268 / 444);
+    const camera = new THREE.PerspectiveCamera(32, 268 / 444, 0.1, 20);
+    camera.position.copy(frame.position);
+    camera.lookAt(frame.target);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    for (const corner of boxCorners(box)) {
+      const ndc = corner.clone().project(camera);
+      expect(Math.abs(ndc.y)).toBeLessThan(0.95);
+      expect(Math.abs(ndc.x)).toBeLessThan(0.95);
+    }
+  });
+});
+
 describe('world layout', () => {
   it('finds each zone at its centre and nothing in the wilds', () => {
     expect(zoneAt(-30, 25)).toBe('homestead');
@@ -70,6 +108,36 @@ describe('world layout', () => {
     expect(insideIsland(-30, 25)).toBe(true);
     expect(insideIsland(55, 0)).toBe(false);
     expect(insideIsland(50, 50)).toBe(false);
+  });
+
+  it('places a ground disc at the centre it is given', () => {
+    const atMarket = groundDisc(13, '#a9a29a', { x: 28, z: 25, y: 0.02 });
+    expect([atMarket.position.x, atMarket.position.y, atMarket.position.z]).toEqual([28, 0.02, 25]);
+    const atOrigin = groundDisc(4, '#ffffff');
+    expect([atOrigin.position.x, atOrigin.position.z]).toEqual([0, 0]);
+  });
+
+  it('keeps a 2x1 structure its full length when the group is rotated', () => {
+    const model = buildStructureMesh('gardenBed');
+    const flat = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
+    expect(flat.x).toBeGreaterThan(BUILD_CELL * 1.5);
+    model.group.rotation.y = Math.PI / 2;
+    model.group.updateMatrixWorld(true);
+    const turned = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
+    expect(turned.z).toBeGreaterThan(BUILD_CELL * 1.5);
+    expect(turned.x).toBeLessThan(BUILD_CELL * 1.5);
+  });
+
+  it('wears outfit extras around the torso, not at the ankles', () => {
+    const avatar = new PlayerAvatar();
+    const look = defaultCosmetics();
+    avatar.setLook({ ...look, equipped: { ...look.equipped, outfit: 'outfit_royalCoat' } });
+    avatar.root.updateMatrixWorld(true);
+    const coat = new THREE.Box3().setFromObject(avatar.outfitAnchor);
+    // The coat tails hang below the torso but must stay above the ground.
+    expect(coat.min.y).toBeGreaterThan(0.1);
+    expect(coat.max.y).toBeGreaterThan(0.7);
+    expect(coat.max.y).toBeLessThan(1.3);
   });
 
   it('steps the quarry terraces and slopes the ramps', () => {

@@ -173,7 +173,7 @@ export class BuildMode {
     if (signature !== this.ghostSignature || !this.ghost) {
       this.clearGhost();
       this.ghostSignature = signature;
-      const ghost = type === 'cottage' ? this.cottageGhost() : buildStructureMesh(type, this.rotation).group;
+      const ghost = type === 'cottage' ? this.cottageGhost() : buildStructureMesh(type).group;
       ghost.position.set(position.x, 0.02, position.z);
       ghost.rotation.y = type === 'cottage' ? 0 : (this.rotation * Math.PI) / 2;
       ghost.traverse((node) => {
@@ -223,6 +223,8 @@ export class BuildMode {
       this.deps.events.emit({ type: 'sfx', name: 'upgrade' });
       this.deps.floating.show(this.deps.homestead.cottagePosition, 'The cottage transformed', '#f2c14e');
       this.deps.changed();
+      // The selection is unchanged but its card now shows the next tier and cost.
+      this.deps.events.emit({ type: 'build', active: true, selected: this.selected });
       this.refreshGhost();
       return;
     }
