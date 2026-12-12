@@ -4,8 +4,8 @@
  */
 
 import * as THREE from 'three';
-import { CROPS, type CottageTier } from '../logic/data';
-import { FARM_COLS, FARM_ROWS, stageOf, type FarmTile } from '../logic/farming';
+import { CROPS, type CottageTier, type CropId } from '../logic/data';
+import { FARM_COLS, FARM_ROWS, stageOf, type CropStage, type FarmTile } from '../logic/farming';
 import { BUILD_CELL, BUILD_ORIGIN, FARM_ORIGIN, FARM_TILE, PALETTE } from './constants';
 import { flat, solid } from './materials';
 import type { CollisionWorld } from './collision';
@@ -16,7 +16,102 @@ const TILE_COLORS = {
   watered: '#5e3c22',
 } as const;
 
-/** Mirrors the pure farm tiles into 2D soil and simple 3D crop stages. */
+/** A distinct 3D crop for each crop and growth stage. */
+function buildCrop(crop: CropId, stage: CropStage): THREE.Group {
+  const group = new THREE.Group();
+  const def = CROPS[crop];
+  const leaf = flat('#5fa86b');
+
+  if (stage === 'sprout') {
+    const stem = solid(new THREE.ConeGeometry(0.09, 0.26, 5), leaf);
+    stem.position.y = 0.13;
+    group.add(stem);
+    for (const side of [-1, 1]) {
+      const bud = solid(new THREE.ConeGeometry(0.06, 0.13, 4), flat(def.color));
+      bud.position.set(side * 0.09, 0.13, 0);
+      bud.rotation.z = side * 0.9;
+      group.add(bud);
+    }
+    return group;
+  }
+
+  // Every crop gets a leafy base so the stage reads even from a distance.
+  for (let i = 0; i < 3; i += 1) {
+    const angle = (i / 3) * Math.PI * 2;
+    const blade = solid(new THREE.ConeGeometry(0.08, 0.3, 4), leaf);
+    blade.position.set(Math.cos(angle) * 0.1, 0.16, Math.sin(angle) * 0.1);
+    blade.rotation.z = Math.cos(angle) * 0.6;
+    blade.rotation.x = Math.sin(angle) * 0.6;
+    group.add(blade);
+  }
+  if (stage === 'leafy') {
+    const bush = solid(new THREE.IcosahedronGeometry(0.24, 0), leaf);
+    bush.position.y = 0.3;
+    bush.scale.y = 0.8;
+    group.add(bush);
+    const hint = solid(new THREE.IcosahedronGeometry(0.1, 0), flat(def.color));
+    hint.position.set(0.1, 0.4, 0.06);
+    group.add(hint);
+    return group;
+  }
+
+  const glow = flat(def.color, { emissive: def.color, emissiveIntensity: 0.55 });
+  if (crop === 'wheat') {
+    for (let i = 0; i < 3; i += 1) {
+      const stalk = solid(new THREE.CylinderGeometry(0.02, 0.03, 0.7, 4), flat('#c9a84e'));
+      stalk.position.set((i - 1) * 0.12, 0.35, (i % 2) * 0.1);
+      group.add(stalk);
+      const head = solid(new THREE.ConeGeometry(0.08, 0.22, 5), glow);
+      head.position.set((i - 1) * 0.12, 0.75, (i % 2) * 0.1);
+      group.add(head);
+    }
+  } else if (crop === 'sweetCorn') {
+    const cob = solid(new THREE.CylinderGeometry(0.12, 0.14, 0.5, 7), glow);
+    cob.position.y = 0.42;
+    group.add(cob);
+    for (const side of [-1, 1]) {
+      const husk = solid(new THREE.ConeGeometry(0.12, 0.45, 4), leaf);
+      husk.position.set(side * 0.1, 0.33, 0);
+      husk.rotation.z = side * 0.4;
+      group.add(husk);
+    }
+  } else if (crop === 'strawberry') {
+    for (let i = 0; i < 3; i += 1) {
+      const berry = solid(new THREE.IcosahedronGeometry(0.11, 0), glow);
+      const angle = (i / 3) * Math.PI * 2;
+      berry.position.set(Math.cos(angle) * 0.14, 0.26 + i * 0.04, Math.sin(angle) * 0.14);
+      group.add(berry);
+      const cap = solid(new THREE.ConeGeometry(0.07, 0.08, 4), leaf);
+      cap.position.copy(berry.position).add(new THREE.Vector3(0, 0.1, 0));
+      group.add(cap);
+    }
+  } else if (crop === 'pumpkin' || crop === 'goldenMelon') {
+    const fruit = solid(new THREE.IcosahedronGeometry(0.32, 0), glow);
+    fruit.position.y = 0.3;
+    fruit.scale.set(1, 0.78, 1);
+    group.add(fruit);
+    const stem = solid(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 4), flat('#5a7a3a'));
+    stem.position.y = 0.6;
+    group.add(stem);
+    if (crop === 'goldenMelon') {
+      const spark = solid(new THREE.OctahedronGeometry(0.1, 0), glow);
+      spark.position.set(0.28, 0.5, 0.1);
+      group.add(spark);
+    }
+  } else {
+    // Turnip: a pale bulb half out of the soil with a purple crown.
+    const bulb = solid(new THREE.ConeGeometry(0.2, 0.34, 6), glow);
+    bulb.rotation.x = Math.PI;
+    bulb.position.y = 0.3;
+    group.add(bulb);
+    const crown = solid(new THREE.CylinderGeometry(0.05, 0.08, 0.12, 5), flat('#b58fc4'));
+    crown.position.y = 0.5;
+    group.add(crown);
+  }
+  return group;
+}
+
+/** Mirrors the pure farm tiles into 2D soil and 3D crop stages. */
 export class FarmPlot {
   readonly group = new THREE.Group();
   private readonly tileMeshes: THREE.Mesh[] = [];
@@ -69,30 +164,13 @@ export class FarmPlot {
       if (!cropGroup) return;
       for (const child of [...cropGroup.children]) {
         cropGroup.remove(child);
-        if (child instanceof THREE.Mesh) child.geometry.dispose();
+        child.traverse((node) => {
+          if (node instanceof THREE.Mesh) node.geometry.dispose();
+        });
       }
       const stage = stageOf(tile);
       if (!stage || !tile.crop) return;
-      const def = CROPS[tile.crop];
-      if (stage === 'sprout') {
-        const sprout = solid(new THREE.ConeGeometry(0.12, 0.3, 5), flat('#7fae52'));
-        sprout.position.y = 0.15;
-        cropGroup.add(sprout);
-      } else if (stage === 'leafy') {
-        const leaves = solid(new THREE.IcosahedronGeometry(0.26, 0), flat('#5fa86b'));
-        leaves.position.y = 0.24;
-        cropGroup.add(leaves);
-      } else {
-        const fruit = solid(
-          new THREE.IcosahedronGeometry(0.32, 0),
-          flat(def.color, { emissive: def.color, emissiveIntensity: 0.55 }),
-        );
-        fruit.position.y = 0.34;
-        cropGroup.add(fruit);
-        const glow = solid(new THREE.ConeGeometry(0.18, 0.24, 5), flat('#7fae52'));
-        glow.position.y = 0.1;
-        cropGroup.add(glow);
-      }
+      cropGroup.add(buildCrop(tile.crop, stage));
     });
   }
 }
@@ -187,8 +265,11 @@ export interface HomesteadHandles {
   farm: FarmPlot;
   binPosition: THREE.Vector3;
   restPosition: THREE.Vector3;
+  cottagePosition: THREE.Vector3;
+  cottageRestPosition: THREE.Vector3;
   setCottageTier(tier: CottageTier): void;
-  update(dt: number): void;
+  setGridVisible(visible: boolean): void;
+  update(dt: number, night: number): void;
 }
 
 export function buildHomestead(scene: THREE.Scene, collision: CollisionWorld, cottageTier: CottageTier): HomesteadHandles {
@@ -210,7 +291,9 @@ export function buildHomestead(scene: THREE.Scene, collision: CollisionWorld, co
     points.push(new THREE.Vector3(BUILD_ORIGIN.x + width, 0.03, BUILD_ORIGIN.z + row * BUILD_CELL));
   }
   const gridGeometry = new THREE.BufferGeometry().setFromPoints(points);
-  const grid = new THREE.LineSegments(gridGeometry, new THREE.LineBasicMaterial({ color: PALETTE.pathEdge, transparent: true, opacity: 0.4 }));
+  const gridMaterial = new THREE.LineBasicMaterial({ color: PALETTE.pathEdge, transparent: true, opacity: 0.4 });
+  const grid = new THREE.LineSegments(gridGeometry, gridMaterial);
+  grid.visible = false;
   group.add(grid);
 
   // Shipping bin.
@@ -262,14 +345,20 @@ export function buildHomestead(scene: THREE.Scene, collision: CollisionWorld, co
     farm,
     binPosition: new THREE.Vector3(-27, 0, 20),
     restPosition: new THREE.Vector3(-24, 0, 29),
+    cottagePosition: new THREE.Vector3(-21, 0, 32),
+    cottageRestPosition: new THREE.Vector3(-21, 0, 28.4),
     setCottageTier(tier: CottageTier): void {
       if (tier === currentTier) return;
       currentTier = tier;
       rebuildCottage(tier);
     },
-    update(dt: number): void {
+    setGridVisible(visible: boolean): void {
+      grid.visible = visible;
+      gridMaterial.opacity = visible ? 0.75 : 0.4;
+    },
+    update(dt: number, night: number): void {
       time += dt;
-      if (fireLight) fireLight.intensity = 4.4 + Math.sin(time * 7) * 1.2;
+      if (fireLight) fireLight.intensity = (4.4 + Math.sin(time * 7) * 1.2) * (1 + night);
     },
   };
 }

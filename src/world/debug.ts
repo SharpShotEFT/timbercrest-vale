@@ -13,6 +13,8 @@ export interface TvDebug {
   teleport(x: number, z: number, yaw?: number): void;
   /** Runs the simulation for a number of seconds without rendering. */
   step(seconds: number): void;
+  /** The interaction prompt currently shown, or null. */
+  getPrompt(): string | null;
 }
 
 declare global {

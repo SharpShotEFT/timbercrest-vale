@@ -94,6 +94,12 @@ export class CollisionWorld {
     return this.add(boxCollider(minX, maxX, minZ, maxZ));
   }
 
+  /** Drops one collider, e.g. when a placed structure is removed. */
+  remove(collider: Collider): void {
+    const index = this.colliders.indexOf(collider);
+    if (index >= 0) this.colliders.splice(index, 1);
+  }
+
   clear(): void {
     this.colliders.length = 0;
   }

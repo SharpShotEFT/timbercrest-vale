@@ -98,9 +98,13 @@ export function resetBuildingIds(): void {
   nextBuildingId = 0;
 }
 
-function makeId(): string {
-  nextBuildingId += 1;
-  return `b${nextBuildingId}`;
+function makeId(placed: readonly PlacedBuilding[]): string {
+  let id: string;
+  do {
+    nextBuildingId += 1;
+    id = `b${nextBuildingId}`;
+  } while (placed.some((building) => building.id === id));
+  return id;
 }
 
 /** Checks placement and cost, then deducts and returns the new building list. */
@@ -122,7 +126,7 @@ export function placeBuilding(
   }
   const paid = payCost(def.cost, wallet);
   if (!paid.ok) return { ok: false, reason: 'unaffordable', message: paid.reason };
-  const building: PlacedBuilding = { id: makeId(), type, x, y, rotation };
+  const building: PlacedBuilding = { id: makeId(placed), type, x, y, rotation };
   return { ok: true, buildings: [...placed, building], wallet: paid.wallet };
 }
 

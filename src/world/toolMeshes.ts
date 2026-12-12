@@ -75,6 +75,19 @@ function wateringCan(tier: ToolTier): THREE.Group {
   return group;
 }
 
+function hoeHead(tier: ToolTier): THREE.Group {
+  const group = new THREE.Group();
+  const material = tierMaterial(tier);
+  const neck = solid(new THREE.BoxGeometry(0.06, 0.1, 0.06), material);
+  neck.position.set(0.04, 0.46, 0);
+  group.add(neck);
+  const blade = solid(new THREE.BoxGeometry(0.22, 0.12, 0.04), material);
+  blade.position.set(0.15, 0.44, 0);
+  blade.rotation.z = -0.25;
+  group.add(blade);
+  return group;
+}
+
 /** A tool model at the given tier, origin at the grip. */
 export function buildToolMesh(tool: ToolId, tier: ToolTier): THREE.Group {
   const group = new THREE.Group();
@@ -82,5 +95,13 @@ export function buildToolMesh(tool: ToolId, tier: ToolTier): THREE.Group {
   if (tool === 'axe') group.add(axeHead(tier));
   else if (tool === 'pickaxe') group.add(pickaxeHead(tier));
   else group.add(wateringCan(tier));
+  return group;
+}
+
+/** The hoe shares the handle but has a flat tilling blade. */
+export function buildHoeMesh(tier: ToolTier): THREE.Group {
+  const group = new THREE.Group();
+  group.add(handle());
+  group.add(hoeHead(tier));
   return group;
 }

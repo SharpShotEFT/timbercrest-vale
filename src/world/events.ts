@@ -4,6 +4,7 @@
  */
 
 import type { Inventory } from '../logic/data';
+import type { BuildingId } from '../logic/data';
 import type { ZoneId } from './constants';
 
 export type GameEvent =
@@ -15,7 +16,8 @@ export type GameEvent =
   | { type: 'clock'; day: number; timeOfDay: number }
   | { type: 'inventory'; inventory: Inventory }
   | { type: 'hotbar'; index: number; label: string }
-  | { type: 'tool'; tool: string | null; tier: string };
+  | { type: 'tool'; tool: string | null; tier: string }
+  | { type: 'build'; active: boolean; selected: BuildingId | null };
 
 type Listener<T extends GameEvent> = (event: T) => void;
 

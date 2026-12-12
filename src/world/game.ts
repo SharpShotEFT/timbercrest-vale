@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { loadGame, saveGame, type StorageAdapter } from '../logic/save';
+import { dayTick } from '../logic/farming';
 import type { GameState } from '../logic/state';
 import { SPAWN, WORLD, zoneAt, type ZoneId } from './constants';
 import { buildTerrain, terrainHeightAt } from './terrain';
@@ -15,6 +16,8 @@ import { QuarryRocks } from './rocks';
 import { Forageables } from './forage';
 import { buildMarket, type MarketHandles } from './market';
 import { buildHomestead, type HomesteadHandles } from './homestead';
+import { BuildingsManager } from './buildings';
+import { BuildMode } from './buildMode';
 import { Windmill } from './landmarks';
 import { PlayerAvatar } from './player';
 import { OrbitCamera } from './camera';
@@ -28,6 +31,8 @@ import { WorldActions } from './actions';
 import { GameEvents } from './events';
 import { CollisionWorld } from './collision';
 import { createTouchControls, type TouchControls } from '../ui/touchControls';
+import { QuickSellPanel } from '../ui/quickSell';
+import { ScreenFade } from '../ui/fade';
 import type { TvDebug } from './debug';
 
 /** In-game minutes per real second: a full day is six real minutes. */
@@ -85,6 +90,10 @@ export class TimbercrestGame {
   private readonly forage: Forageables;
   private readonly market: MarketHandles;
   private readonly homestead: HomesteadHandles;
+  private readonly buildings: BuildingsManager;
+  private readonly buildMode: BuildMode;
+  private readonly quickSell: QuickSellPanel;
+  private readonly fade: ScreenFade;
   private readonly windmill: Windmill;
   private readonly gather = new GatherNodeManager();
   private readonly particles: ParticleSystem;
@@ -128,10 +137,14 @@ export class TimbercrestGame {
     this.forage = new Forageables(this.scene);
     this.market = buildMarket(this.scene, this.collision);
     this.homestead = buildHomestead(this.scene, this.collision, this.state.cottageTier);
+    this.buildings = new BuildingsManager(this.scene, this.collision);
+    this.buildings.sync(this.state.buildings);
     this.windmill = new Windmill(this.scene, this.collision);
     this.particles = new ParticleSystem(this.scene);
     this.ambient = new AmbientParticles(this.scene);
     this.floating = new FloatingText(this.scene);
+    this.fade = new ScreenFade();
+    this.quickSell = new QuickSellPanel({ state: this.state, events: this.events, changed: () => this.markDirty() });
 
     this.scene.add(this.avatar.root);
     this.avatar.setLook(this.state.cosmetics);
@@ -162,10 +175,24 @@ export class TimbercrestGame {
       hotbar: this.hotbar,
       market: this.market,
       homestead: this.homestead,
+      openShipping: () => this.quickSell.open(),
+      fade: () => this.fade.play(),
       changed: () => this.markDirty(),
       syncFarm: () => this.homestead.farm.sync(this.state.farmTiles),
     });
     this.homestead.farm.sync(this.state.farmTiles);
+    this.buildMode = new BuildMode({
+      state: this.state,
+      input: this.input,
+      camera: this.cameraController,
+      player: this.player,
+      homestead: this.homestead,
+      buildings: this.buildings,
+      particles: this.particles,
+      floating: this.floating,
+      events: this.events,
+      changed: () => this.markDirty(),
+    });
     this.touch = createTouchControls(this.input);
 
     this.debug = {
@@ -175,6 +202,7 @@ export class TimbercrestGame {
       player: { x: this.player.position.x, z: this.player.position.z, yaw: heading },
       teleport: (x, z, yaw) => this.teleport(x, z, yaw),
       step: (seconds) => this.step(seconds),
+      getPrompt: () => this.getPrompt(),
     };
     window.__tv = this.debug;
 
@@ -234,15 +262,23 @@ export class TimbercrestGame {
   private update(dt: number): void {
     this.cameraController.handleInput(this.input, dt);
     this.player.update(dt);
-    this.actions.handleInput(this.input);
-    this.actions.updatePrompt();
     this.cameraController.update(this.player.position);
+
+    while (this.input.consume('escape') > 0) {
+      if (this.quickSell.isOpen) this.quickSell.close();
+      else if (this.buildMode.active) this.buildMode.exit();
+    }
+    this.buildMode.update();
+    if (!this.buildMode.active) {
+      this.actions.handleInput(this.input);
+      this.actions.updatePrompt();
+    }
 
     this.state.timeOfDay += dt * MINUTES_PER_SECOND;
     while (this.state.timeOfDay >= 1440) {
       this.state.timeOfDay -= 1440;
       this.state.day += 1;
-      this.markDirty();
+      this.advanceDay();
     }
     // Day and time persist too: autosave the clock even without an action.
     this.autosave += dt;
@@ -258,7 +294,8 @@ export class TimbercrestGame {
     this.gather.update(dt, Date.now());
     this.forage.update(Date.now());
     this.market.update(dt, this.player.position);
-    this.homestead.update(dt);
+    this.homestead.update(dt, night);
+    this.buildings.update(dt, night);
     this.windmill.update(dt);
     this.particles.update(dt);
     this.floating.update(dt);
@@ -286,6 +323,18 @@ export class TimbercrestGame {
     }
   }
 
+  /** The interaction pill text the UI part reads: build prompt or farm/shop prompt. */
+  getPrompt(): string | null {
+    return this.buildMode.active ? this.buildMode.prompt : this.actions.currentPrompt;
+  }
+
+  /** One day passed: watered crops grow and soil dries out. */
+  private advanceDay(): void {
+    this.state.farmTiles = dayTick(this.state.farmTiles);
+    this.homestead.farm.sync(this.state.farmTiles);
+    this.markDirty();
+  }
+
   private resize(): void {
     const width = this.host.clientWidth || window.innerWidth;
     const height = this.host.clientHeight || window.innerHeight;
@@ -300,6 +349,8 @@ export class TimbercrestGame {
     window.removeEventListener('beforeunload', this.saveNow);
     this.touch?.dispose();
     this.input.dispose();
+    this.quickSell.close();
+    this.fade.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     if (window.__tv === this.debug) delete window.__tv;

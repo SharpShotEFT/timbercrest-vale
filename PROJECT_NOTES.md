@@ -90,6 +90,9 @@ rocks.ts           stone/copper/iron/crystal boulders on the quarry terraces
 forage.ts          berry bushes and mushrooms with regrow
 market.ts          plaza, fountain, bunting, both stalls, signs, shopkeepers, clock tower
 homestead.ts       farm plot mirror, build grid, shipping bin, campfire, cottage tiers
+buildings.ts       the seven placeable structures and their collider mirror
+buildMode.ts       grid ghost, rotation, placement, cottage upgrade
+farmMath.ts        pure farm-tile and build-cell targeting math
 landmarks.ts       the windmill on its hill
 player.ts          chibi avatar rig, cosmetics attach points, tool socket, walk/swing animation
 cosmeticsMeshes.ts hats, outfits and back accessories from primitives
@@ -107,6 +110,18 @@ debug.ts           the window.__tv shape
 ```
 
 Controls: WASD/arrows move (camera relative), Shift sprints, drag orbits the camera, the wheel zooms, Space/F/left-click use the hotbar item, E interacts, 1-6 switch slots. Touch devices get a joystick and Use/E/B/M buttons. `window.__tv` exposes `state`, `teleport(x, z, yaw?)`, `step(seconds)`, `zone`, `player` and `ready` for smoke tests and screenshots.
+
+## Homestead systems (part 3)
+
+Part 3 turns the homestead into a working farm and building site. The hotbar now has six slots - Axe, Pickaxe, Hoe, Watering Can, Seeds and Food. Pressing the seed or food slot again cycles through the seeds or edible items in the pack.
+
+- **Farming**: the Hoe tills the tile you face, the seed slot plants the selected seed on tilled soil, and the Watering Can waters a square whose radius comes from the can tier (`wateringRadiusFor`). Watered soil darkens. Each of the six crops has its own sprout, leafy and ripe 3D model, and ripe crops glow. E harvests a ripe crop into the pack.
+- **Day ticks**: when the clock passes midnight, `dayTick` grows watered crops by one and dries the soil. Resting at the campfire or cottage restores stamina, advances every planted crop one cycle and plays a short fade.
+- **Shipping bin**: E opens a quick-sell panel that lists every sellable stack with its price and sells a whole stack (or everything) through `sellItem`.
+- **Build mode**: B toggles it inside the homestead only. The grid lights up, a green or red ghost follows the pointer, R rotates, number keys pick from `BUILD_PALETTE`, and a click places through `placeBuilding` (costs deducted, collider added). The Cottage entry upgrades the cottage in place with a transformation puff.
+- **Prompts**: `game.getPrompt()` (also `window.__tv.getPrompt()`) returns the current pill text (`E Harvest Turnip`, `E Sell Goods`, `E Rest`, `E Talk to Bram`, `E Talk to Lina`, build hints), which the UI part renders.
+
+New files: `src/world/buildings.ts`, `src/world/buildMode.ts`, `src/world/farmMath.ts`, `src/ui/quickSell.ts`, `src/ui/fade.ts` and `tests/systems.test.ts`.
 
 ## Balance model
 

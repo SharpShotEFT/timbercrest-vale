@@ -1,15 +1,29 @@
 /**
  * What the player can do with the world: swing the equipped tool at nodes,
- * eat food, pick forage and talk to shopkeepers. All rules come from
- * src/logic; this file only mirrors their results into meshes and events.
+ * work the farm, eat food, pick forage, sell at the shipping bin, rest and talk
+ * to shopkeepers. All rules come from src/logic; this file only mirrors their
+ * results into meshes and events.
  */
 
 import * as THREE from 'three';
-import { ITEM_NAMES, TIER_NAMES, TOOL_NAMES, addItems, inventoryEntries, type Inventory, type ItemId, type ToolTier } from '../logic/data';
+import {
+  CROPS,
+  ITEM_NAMES,
+  TIER_NAMES,
+  TOOL_NAMES,
+  addItems,
+  inventoryEntries,
+  type CropId,
+  type Inventory,
+  type ItemId,
+  type ToolTier,
+} from '../logic/data';
 import { nodeDef } from '../logic/gathering';
+import { harvest, isRipe, plantSeed, tillTile, waterArea, FARM_COLS } from '../logic/farming';
 import { maxStaminaFor, statsFor } from '../logic/shop';
-import { eat, rest, spendStamina } from '../logic/stamina';
+import { eat, foodStamina, rest, spendStamina } from '../logic/stamina';
 import type { GameState } from '../logic/state';
+import { targetFarmTile, farmTileCenter } from './farmMath';
 import type { Hotbar } from './hotbar';
 import type { GatherNodeManager } from './gatherNodes';
 import type { Forageables } from './forage';
@@ -34,6 +48,8 @@ export interface ActionDeps {
   hotbar: Hotbar;
   market: MarketHandles;
   homestead: HomesteadHandles;
+  openShipping: () => void;
+  fade: () => void;
   changed: () => void;
   syncFarm: () => void;
 }
@@ -60,8 +76,15 @@ export class WorldActions {
   }
 
   selectSlot(index: number, announce = true): void {
+    // Pressing the seed or food slot again cycles through what the player owns.
+    if (announce && index === this.deps.hotbar.index && this.deps.hotbar.current.kind === 'seed') {
+      this.deps.hotbar.cycleSeed(this.ownedSeeds());
+    }
+    if (announce && index === this.deps.hotbar.index && this.deps.hotbar.current.kind === 'food') {
+      this.deps.hotbar.cycleFood(this.ownedFoods());
+    }
     const entry = this.deps.hotbar.select(index);
-    const tier: ToolTier = entry.tool ? this.deps.state.tools[entry.tool] : 'wood';
+    const tier: ToolTier = entry.tool && entry.tool !== 'hoe' ? this.deps.state.tools[entry.tool] : 'wood';
     this.deps.avatar.setTool(entry.tool ?? null, tier);
     if (!announce) return;
     this.deps.events.emit({ type: 'hotbar', index: this.deps.hotbar.index, label: entry.label });
@@ -71,20 +94,47 @@ export class WorldActions {
   /** Re-applies the equipped tool after an upgrade changes its tier. */
   refreshTool(): void {
     const entry = this.deps.hotbar.current;
-    this.deps.avatar.setTool(entry.tool ?? null, entry.tool ? this.deps.state.tools[entry.tool] : 'wood');
+    this.deps.avatar.setTool(entry.tool ?? null, entry.tool && entry.tool !== 'hoe' ? this.deps.state.tools[entry.tool] : 'wood');
+  }
+
+  private ownedSeeds(): CropId[] {
+    return (Object.keys(CROPS) as CropId[]).filter((crop) => (this.deps.state.inventory[`${crop}Seed`] ?? 0) > 0);
+  }
+
+  private ownedFoods(): ItemId[] {
+    return inventoryEntries(this.deps.state.inventory)
+      .map(([item]) => item)
+      .filter((item) => foodStamina(item) > 0);
+  }
+
+  /** The farm tile under the player's reach, if any. */
+  private targetTile(): number | null {
+    const position = this.deps.player.position;
+    const facing = this.deps.player.facing;
+    return targetFarmTile(position.x, position.z, facing.x, facing.z);
   }
 
   updatePrompt(): void {
     const position = this.deps.player.position;
     let text: string | null = null;
-    const bush = this.deps.forage.nearest(position, 2.2);
-    if (bush) text = bush.kind === 'berry' ? 'E Pick Berries' : 'E Pick Mushroom';
-    else if (position.distanceTo(this.deps.market.bramPosition) < 3.4) text = 'E Talk to Bram';
-    else if (position.distanceTo(this.deps.market.linaPosition) < 3.4) text = 'E Talk to Lina';
-    else if (position.distanceTo(this.deps.homestead.restPosition) < 2.8) text = 'E Rest';
+    const tileIndex = this.targetTile();
+    const tile = tileIndex !== null ? this.deps.state.farmTiles[tileIndex] : undefined;
+    if (tile && isRipe(tile) && tile.crop) text = `E Harvest ${CROPS[tile.crop].name}`;
+    else {
+      const bush = this.deps.forage.nearest(position, 2.2);
+      if (bush) text = bush.kind === 'berry' ? 'E Pick Berries' : 'E Pick Mushroom';
+      else if (position.distanceTo(this.deps.homestead.binPosition) < 2.8) text = 'E Sell Goods';
+      else if (position.distanceTo(this.deps.market.bramPosition) < 3.4) text = 'E Talk to Bram';
+      else if (position.distanceTo(this.deps.market.linaPosition) < 3.4) text = 'E Talk to Lina';
+      else if (this.nearRest(position)) text = 'E Rest';
+    }
     if (text === this.prompt) return;
     this.prompt = text;
     this.deps.events.emit({ type: 'prompt', text });
+  }
+
+  private nearRest(position: THREE.Vector3): boolean {
+    return position.distanceTo(this.deps.homestead.restPosition) < 2.8 || position.distanceTo(this.deps.homestead.cottageRestPosition) < 2.8;
   }
 
   private toast(message: string, color = '#3b2a1e'): void {
@@ -99,17 +149,142 @@ export class WorldActions {
       return;
     }
     if (entry.kind === 'seed') {
-      this.toast('Seeds go in tilled soil', '#7a5f48');
+      this.plant();
+      return;
+    }
+    if (entry.tool === 'hoe') {
+      this.till();
+      return;
+    }
+    if (entry.tool === 'wateringCan') {
+      this.water();
       return;
     }
     if (!entry.tool) return;
-    const tool = entry.tool;
-    this.deps.avatar.startSwing();
-    if (tool === 'wateringCan') {
-      // Watering the farm is the farming part's job; the swing still reads.
-      this.deps.events.emit({ type: 'sfx', name: 'water' });
+    this.swing(entry.tool);
+  }
+
+  // -------------------------------------------------------------------------
+  // Farming
+  // -------------------------------------------------------------------------
+
+  private till(): void {
+    const index = this.targetTile();
+    if (index === null) {
+      this.toast('Stand by the farm plot to till soil', '#7a5f48');
       return;
     }
+    const tile = this.deps.state.farmTiles[index];
+    if (!tile) return;
+    const tilled = tillTile(tile);
+    if (!tilled) {
+      this.toast(tile.state === 'untilled' ? 'That soil is not ready' : 'This soil is already tilled', '#7a5f48');
+      return;
+    }
+    const spend = spendStamina(this.deps.state.stamina, 'till');
+    if (!spend.ok) {
+      this.toast(spend.message ?? 'You are out of stamina', '#d9534f');
+      return;
+    }
+    this.deps.state.stamina = spend.stamina;
+    this.deps.state.farmTiles[index] = tilled;
+    this.deps.avatar.startSwing();
+    this.deps.particles.chips(this.tilePoint(index), 6);
+    this.deps.events.emit({ type: 'sfx', name: 'till' });
+    this.deps.syncFarm();
+    this.deps.changed();
+  }
+
+  private plant(): void {
+    const index = this.targetTile();
+    if (index === null) {
+      this.toast('Stand by the farm plot to plant', '#7a5f48');
+      return;
+    }
+    const tile = this.deps.state.farmTiles[index];
+    if (!tile) return;
+    if (tile.state !== 'tilled') {
+      this.toast(tile.state === 'untilled' ? 'Till the soil first' : 'Something is already growing here', '#7a5f48');
+      return;
+    }
+    const crop = this.deps.hotbar.seed;
+    const result = plantSeed(tile, crop, this.deps.state.inventory);
+    if (!result) {
+      this.toast(`No ${CROPS[crop].name} seeds in your pack`, '#7a5f48');
+      return;
+    }
+    const spend = spendStamina(this.deps.state.stamina, 'plant');
+    if (!spend.ok) {
+      this.toast(spend.message ?? 'You are out of stamina', '#d9534f');
+      return;
+    }
+    this.deps.state.stamina = spend.stamina;
+    this.deps.state.farmTiles[index] = result.tile;
+    this.deps.state.inventory = result.inventory;
+    this.deps.events.emit({ type: 'inventory', inventory: this.deps.state.inventory });
+    this.deps.floating.show(this.tilePoint(index), `Planted ${CROPS[crop].name}`, '#5fa86b');
+    this.deps.events.emit({ type: 'sfx', name: 'plant' });
+    this.deps.syncFarm();
+    this.deps.changed();
+  }
+
+  private water(): void {
+    const index = this.targetTile();
+    if (index === null) {
+      this.toast('Stand by the farm plot to water', '#7a5f48');
+      return;
+    }
+    const col = index % FARM_COLS;
+    const row = Math.floor(index / FARM_COLS);
+    const canTier = this.deps.state.tools.wateringCan;
+    const before = this.deps.state.farmTiles;
+    const after = waterArea(before, col, row, canTier);
+    const changedTiles = after.filter((tile, i) => tile.watered && !before[i]?.watered);
+    if (changedTiles.length === 0) {
+      this.toast('Nothing to water here - till the soil first', '#7a5f48');
+      return;
+    }
+    const spend = spendStamina(this.deps.state.stamina, 'water');
+    if (!spend.ok) {
+      this.toast(spend.message ?? 'You are out of stamina', '#d9534f');
+      return;
+    }
+    this.deps.state.stamina = spend.stamina;
+    this.deps.state.farmTiles = after;
+    this.deps.avatar.startSwing();
+    this.deps.particles.sparks(this.tilePoint(index).add(new THREE.Vector3(0, 0.4, 0)), '#9fd8ef', 8);
+    this.deps.events.emit({ type: 'sfx', name: 'water' });
+    this.deps.syncFarm();
+    this.deps.changed();
+  }
+
+  private harvestAt(index: number): boolean {
+    const tile = this.deps.state.farmTiles[index];
+    if (!tile) return false;
+    const result = harvest(tile);
+    if (!result) return false;
+    this.deps.state.farmTiles[index] = result.tile;
+    const crop = result.crop;
+    this.deps.state.inventory = addItems(this.deps.state.inventory, { [crop]: 1 });
+    this.deps.floating.show(this.tilePoint(index), `+1 ${CROPS[crop].name}`, '#5fa86b');
+    this.deps.events.emit({ type: 'inventory', inventory: this.deps.state.inventory });
+    this.deps.events.emit({ type: 'sfx', name: 'pickup' });
+    this.deps.syncFarm();
+    this.deps.changed();
+    return true;
+  }
+
+  private tilePoint(index: number): THREE.Vector3 {
+    const center = farmTileCenter(index);
+    return new THREE.Vector3(center.x, 0.2, center.z);
+  }
+
+  // -------------------------------------------------------------------------
+  // Gathering
+  // -------------------------------------------------------------------------
+
+  private swing(tool: 'axe' | 'pickaxe'): void {
+    this.deps.avatar.startSwing();
     const node = this.deps.gather.nearest(this.deps.player.position, this.deps.player.facing);
     if (!node) return;
 
@@ -140,11 +315,9 @@ export class WorldActions {
     if (tool === 'axe') {
       this.deps.particles.chips(hitPoint);
       this.deps.events.emit({ type: 'sfx', name: 'chop' });
-    } else if (tool === 'pickaxe') {
+    } else {
       this.deps.particles.sparks(hitPoint, SPARK_COLORS[node.kind] ?? '#ffd590');
       this.deps.events.emit({ type: 'sfx', name: 'mine' });
-    } else {
-      this.deps.events.emit({ type: 'sfx', name: 'water' });
     }
 
     if (result.depleted) {
@@ -180,8 +353,17 @@ export class WorldActions {
     this.deps.changed();
   }
 
+  // -------------------------------------------------------------------------
+  // Interacting
+  // -------------------------------------------------------------------------
+
   private interact(): void {
     const position = this.deps.player.position;
+    const tileIndex = this.targetTile();
+    if (tileIndex !== null && this.deps.state.farmTiles[tileIndex] && isRipe(this.deps.state.farmTiles[tileIndex]!)) {
+      this.harvestAt(tileIndex);
+      return;
+    }
     const bush = this.deps.forage.nearest(position, 2.2);
     if (bush) {
       const item = this.deps.forage.harvest(bush, Date.now());
@@ -194,6 +376,10 @@ export class WorldActions {
       }
       return;
     }
+    if (position.distanceTo(this.deps.homestead.binPosition) < 2.8) {
+      this.deps.openShipping();
+      return;
+    }
     if (position.distanceTo(this.deps.market.bramPosition) < 3.4) {
       this.deps.events.emit({ type: 'shop', shop: 'bram' });
       return;
@@ -202,7 +388,7 @@ export class WorldActions {
       this.deps.events.emit({ type: 'shop', shop: 'lina' });
       return;
     }
-    if (position.distanceTo(this.deps.homestead.restPosition) < 2.8) {
+    if (this.nearRest(position)) {
       const result = rest({
         stamina: this.deps.state.stamina,
         maxStamina: maxStaminaFor(this.deps.state.backpackLevel),
@@ -210,6 +396,7 @@ export class WorldActions {
       });
       this.deps.state.stamina = result.stamina;
       this.deps.state.farmTiles = result.farmTiles;
+      this.deps.fade();
       this.deps.syncFarm();
       this.toast('Rested - energy restored and crops grew a little', '#5fa86b');
       this.deps.events.emit({ type: 'sfx', name: 'rest' });

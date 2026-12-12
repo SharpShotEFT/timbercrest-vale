@@ -96,6 +96,24 @@ export class ParticleSystem {
     }
   }
 
+  /** Soft puff for a cottage transformation: slow, rising, fading specks. */
+  puff(position: THREE.Vector3, color = '#f6ead2', count = 18): void {
+    for (let i = 0; i < count; i += 1) {
+      const particle = this.take();
+      if (!particle) continue;
+      particle.mesh.geometry = this.sparkGeometry;
+      particle.mesh.material = this.sparkMaterial(color);
+      const angle = (i / count) * Math.PI * 2;
+      particle.mesh.position.copy(position).add(new THREE.Vector3(Math.cos(angle) * 0.6, 0.3 + Math.random(), Math.sin(angle) * 0.6));
+      particle.velocity.set(Math.cos(angle) * 1.6, 1.2 + Math.random() * 1.4, Math.sin(angle) * 1.6);
+      particle.maxLife = 0.9 + Math.random() * 0.4;
+      particle.life = particle.maxLife;
+      particle.gravity = -0.6;
+      particle.mesh.visible = true;
+      particle.mesh.scale.setScalar(1.6);
+    }
+  }
+
   update(dt: number): void {
     for (const particle of this.pool) {
       if (particle.life <= 0) {

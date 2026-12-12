@@ -34,6 +34,7 @@ export class InputManager {
   private lastY = 0;
   private touchMove: MoveInput = { x: 0, z: 0 };
   private touchSprint = false;
+  private pointer = { x: 0, y: 0 };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const target = event.target;
@@ -48,6 +49,7 @@ export class InputManager {
     if (event.code === 'KeyI') this.actions.set('inventory', (this.actions.get('inventory') ?? 0) + 1);
     if (event.code === 'Escape') this.actions.set('escape', (this.actions.get('escape') ?? 0) + 1);
     if (event.code === 'KeyE') this.actions.set('interact', (this.actions.get('interact') ?? 0) + 1);
+    if (event.code === 'KeyR') this.actions.set('rotate', (this.actions.get('rotate') ?? 0) + 1);
     if (event.code === 'Space' || event.code === 'KeyF') this.actions.set('use', (this.actions.get('use') ?? 0) + 1);
   };
 
@@ -56,6 +58,7 @@ export class InputManager {
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
+    this.trackPointer(event);
     if (event.button !== 0) return;
     this.pointerDown = true;
     this.pointerMoved = 0;
@@ -65,7 +68,22 @@ export class InputManager {
     (event.target as Element | null)?.setPointerCapture?.(event.pointerId);
   };
 
+  /** Pointer position in normalised device coordinates, for build-mode picking. */
+  private trackPointer(event: PointerEvent): void {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    this.pointer = {
+      x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      y: -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    };
+  }
+
+  get pointerNdc(): { x: number; y: number } {
+    return this.pointer;
+  }
+
   private readonly onPointerMove = (event: PointerEvent): void => {
+    this.trackPointer(event);
     if (!this.pointerDown) return;
     const dx = event.clientX - this.lastX;
     const dy = event.clientY - this.lastY;

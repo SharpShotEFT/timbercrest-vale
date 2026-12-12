@@ -9,7 +9,7 @@ import type { ToolId, ToolTier } from '../logic/data';
 import type { CosmeticState } from '../logic/data';
 import { swatchFor } from '../logic/cosmetics';
 import { flat } from './materials';
-import { buildToolMesh } from './toolMeshes';
+import { buildHoeMesh, buildToolMesh } from './toolMeshes';
 import { buildBack, buildHat, buildOutfitExtra } from './cosmeticsMeshes';
 
 const SKIN_FALLBACK = '#f6d7c0';
@@ -157,7 +157,7 @@ export class PlayerAvatar {
   }
 
   /** Shows the equipped tool, or nothing for food and seed slots. */
-  setTool(tool: ToolId | null, tier: ToolTier): void {
+  setTool(tool: ToolId | 'hoe' | null, tier: ToolTier): void {
     if (this.tool) {
       this.toolSocket.remove(this.tool);
       this.tool.traverse((node) => {
@@ -166,7 +166,7 @@ export class PlayerAvatar {
       this.tool = null;
     }
     if (!tool) return;
-    const mesh = buildToolMesh(tool, tier);
+    const mesh = tool === 'hoe' ? buildHoeMesh(tier) : buildToolMesh(tool, tier);
     mesh.rotation.x = -0.5;
     mesh.position.y = -0.06;
     this.tool = mesh;
