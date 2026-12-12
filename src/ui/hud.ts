@@ -8,7 +8,7 @@
 import { CROPS, ITEM_NAMES, countItem, seedId, type ToolTier } from '../logic/data';
 import type { GameState } from '../logic/state';
 import { maxStaminaFor } from '../logic/shop';
-import { HOTBAR_SLOTS, type Hotbar, type HotbarEntry } from '../world/hotbar';
+import { HOTBAR_SLOTS, seedShortName, shortNameFor, type Hotbar, type HotbarEntry } from '../world/hotbar';
 import { ZONE_DEFS, type ZoneId } from '../world/constants';
 import { el, icon, setText, setWidth } from './dom';
 import { formatClock, formatCount, formatDay, formatGold, isNight, parsePrompt } from './format';
@@ -35,6 +35,7 @@ const TIER_COLORS: Record<ToolTier, string> = {
 
 interface SlotView {
   label: string;
+  short: string;
   icon: string;
   count: number;
   tier: ToolTier | null;
@@ -43,15 +44,16 @@ interface SlotView {
 function slotView(entry: HotbarEntry, hotbar: Hotbar, state: GameState): SlotView {
   if (entry.kind === 'seed') {
     const id = seedId(hotbar.seed);
-    return { label: `${CROPS[hotbar.seed].name} Seeds`, icon: itemIcon(id), count: countItem(state.inventory, id), tier: null };
+    return { label: `${CROPS[hotbar.seed].name} Seeds`, short: seedShortName(hotbar.seed), icon: itemIcon(id), count: countItem(state.inventory, id), tier: null };
   }
   if (entry.kind === 'food') {
     const item = hotbar.food;
-    return { label: ITEM_NAMES[item] ?? entry.label, icon: itemIcon(item), count: countItem(state.inventory, item), tier: null };
+    return { label: ITEM_NAMES[item] ?? entry.label, short: shortNameFor(item) ?? entry.short ?? entry.label, icon: itemIcon(item), count: countItem(state.inventory, item), tier: null };
   }
   const tool = entry.tool ?? 'axe';
   return {
     label: entry.label,
+    short: entry.short ?? entry.label,
     icon: toolIcon(tool),
     count: 0,
     tier: tool === 'hoe' ? null : state.tools[tool],
@@ -196,7 +198,7 @@ export class Hud {
     const { hotbar, state } = this.deps;
     const views = HOTBAR_SLOTS.map((entry) => slotView(entry, hotbar, state));
     const signature = `${hotbar.index}:${hotbar.seed}:${hotbar.food}:${views
-      .map((view) => `${view.label}:${view.count}:${view.tier ?? ''}`)
+      .map((view) => `${view.label}:${view.short}:${view.count}:${view.tier ?? ''}`)
       .join('|')}`;
     if (signature === this.hotbarSignature) return;
     this.hotbarSignature = signature;
@@ -218,7 +220,7 @@ export class Hud {
       }
       const glyph = icon(view.icon);
       glyph.className = 'tv-slot-icon';
-      slot.append(glyph, el('span', 'tv-slot-label', view.label));
+      slot.append(glyph, el('span', 'tv-slot-label', view.short));
       const count = formatCount(view.count);
       if (count) slot.append(el('span', 'tv-slot-count', count));
       slot.addEventListener('click', () => this.deps.onSelectSlot(index));

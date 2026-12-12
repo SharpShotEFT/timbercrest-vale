@@ -291,6 +291,7 @@ export class TimbercrestGame {
   };
 
   private update(dt: number): void {
+    this.actions.update(dt);
     if (this.ui.isModalOpen || this.quickSell.isOpen) {
       // A shop or the shipping bin is open: the world keeps living but the
       // player is frozen, so clicks in the panel never swing the tool behind it.
@@ -552,8 +553,13 @@ export class TimbercrestGame {
     this.state.timeOfDay = 10 * 60 + 40;
     this.state.gold = 500;
     this.state.stamina = 100;
+    // Two hats stay unowned so the screenshot shows the locked price tags.
+    const lockedHats = new Set(['hat_viking', 'hat_goldenCrown']);
     this.state.cosmetics = {
-      unlocked: [...Object.keys(COSMETICS), ...COLOR_SLOTS.flatMap((slot) => COLOR_PALETTES[slot].map((swatch) => swatch.id))],
+      unlocked: [
+        ...Object.keys(COSMETICS).filter((id) => !lockedHats.has(id)),
+        ...COLOR_SLOTS.flatMap((slot) => COLOR_PALETTES[slot].map((swatch) => swatch.id)),
+      ],
       equipped: { hat: 'hat_wizard', outfit: 'outfit_royalCoat', back: 'back_fairyWings' },
       colors: { hair: 'hair_ginger', skin: 'skin_tan', outfit: 'outfit_blue' },
     };

@@ -84,6 +84,16 @@ export const FARM_TILE = 2;
 /** Build grid: 10x8 cells, south of spawn. */
 export const BUILD_ORIGIN = { x: -36, z: 35 } as const;
 export const BUILD_CELL = 1.6;
+export const BUILD_COLS = 10;
+export const BUILD_ROWS = 8;
+
+/** World-space bounds of the build grid. */
+export const BUILD_AREA = {
+  minX: BUILD_ORIGIN.x,
+  maxX: BUILD_ORIGIN.x + BUILD_COLS * BUILD_CELL,
+  minZ: BUILD_ORIGIN.z,
+  maxZ: BUILD_ORIGIN.z + BUILD_ROWS * BUILD_CELL,
+} as const;
 
 /** Quarry terraces, from the low south apron to the high north shelf. */
 export const QUARRY = {
@@ -160,4 +170,19 @@ export function insideIsland(x: number, z: number, margin = 0): boolean {
   const dx = Math.max(0, Math.abs(x) - (half - corner));
   const dz = Math.max(0, Math.abs(z) - (half - corner));
   return dx * dx + dz * dz <= corner * corner;
+}
+
+/**
+ * True where the homestead's work happens: inside the homestead zone circle
+ * or anywhere on the build grid. The grid's southern rows reach past the
+ * circle, so a circle-only test closed build mode at the edge of its own plot.
+ */
+export function inHomestead(x: number, z: number, margin = 1.5): boolean {
+  if (zoneAt(x, z) === 'homestead') return true;
+  return (
+    x >= BUILD_AREA.minX - margin &&
+    x <= BUILD_AREA.maxX + margin &&
+    z >= BUILD_AREA.minZ - margin &&
+    z <= BUILD_AREA.maxZ + margin
+  );
 }

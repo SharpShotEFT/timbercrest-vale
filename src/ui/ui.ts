@@ -68,6 +68,7 @@ export class GameUI {
     this.buildPalette = new BuildPalette({ state, buildMode });
     this.bram = new BramShop({
       state,
+      events,
       changed: () => deps.changed(),
       onClose: () => undefined,
       onToolChanged: () => actions.refreshTool(),
@@ -75,6 +76,7 @@ export class GameUI {
     });
     this.lina = new LinaShop({
       state,
+      events,
       changed: () => deps.changed(),
       onClose: () => undefined,
       onLookChanged: () => avatar.setLook(state.cosmetics),

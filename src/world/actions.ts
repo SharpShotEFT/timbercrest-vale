@@ -24,7 +24,7 @@ import { maxStaminaFor, statsFor } from '../logic/shop';
 import { eat, foodStamina, rest, spendStamina } from '../logic/stamina';
 import type { GameState } from '../logic/state';
 import { targetFarmTile, farmTileCenter } from './farmMath';
-import { zoneAt } from './constants';
+import { inHomestead } from './constants';
 import type { Hotbar } from './hotbar';
 import type { GatherNodeManager } from './gatherNodes';
 import type { Forageables } from './forage';
@@ -62,11 +62,27 @@ const SPARK_COLORS: Record<string, string> = {
   crystal: '#8fe3e8',
 };
 
+/** Seconds between tool uses at swing speed 1; a faster tool shortens it. */
+const USE_COOLDOWN = 0.45;
+
 export class WorldActions {
   private prompt: string | null = null;
+  private useCooldown = 0;
 
   constructor(private readonly deps: ActionDeps) {
     this.selectSlot(0, false);
+  }
+
+  /** Ticks the tool cooldown; the game loop calls it every frame. */
+  update(dt: number): void {
+    if (this.useCooldown > 0) this.useCooldown = Math.max(0, this.useCooldown - dt);
+  }
+
+  /** Swing-speed multiplier of the equipped tool; the hoe has no tier. */
+  private swingSpeed(): number {
+    const entry = this.deps.hotbar.current;
+    if (!entry.tool || entry.tool === 'hoe') return 1;
+    return statsFor(entry.tool, this.deps.state.tools[entry.tool]).swingSpeed;
   }
 
   handleInput(input: InputManager): void {
@@ -128,7 +144,7 @@ export class WorldActions {
       else if (position.distanceTo(this.deps.market.bramPosition) < 3.4) text = 'E Talk to Bram';
       else if (position.distanceTo(this.deps.market.linaPosition) < 3.4) text = 'E Talk to Lina';
       else if (this.nearRest(position)) text = 'E Rest';
-      else if (zoneAt(position.x, position.z) === 'homestead') text = 'B Build';
+      else if (inHomestead(position.x, position.z)) text = 'B Build';
     }
     if (text === this.prompt) return;
     this.prompt = text;
@@ -150,27 +166,30 @@ export class WorldActions {
       this.eat(entry.item);
       return;
     }
+    if (this.useCooldown > 0) return;
+    const speed = this.swingSpeed();
+    this.useCooldown = USE_COOLDOWN / speed;
     if (entry.kind === 'seed') {
       this.plant();
       return;
     }
     if (entry.tool === 'hoe') {
-      this.till();
+      this.till(speed);
       return;
     }
     if (entry.tool === 'wateringCan') {
-      this.water();
+      this.water(speed);
       return;
     }
     if (!entry.tool) return;
-    this.swing(entry.tool);
+    this.swing(entry.tool, speed);
   }
 
   // -------------------------------------------------------------------------
   // Farming
   // -------------------------------------------------------------------------
 
-  private till(): void {
+  private till(speed = 1): void {
     const index = this.targetTile();
     if (index === null) {
       this.toast('Stand by the farm plot to till soil', '#7a5f48');
@@ -190,7 +209,7 @@ export class WorldActions {
     }
     this.deps.state.stamina = spend.stamina;
     this.deps.state.farmTiles[index] = tilled;
-    this.deps.avatar.startSwing();
+    this.deps.avatar.startSwing(speed);
     this.deps.particles.chips(this.tilePoint(index), 6);
     this.deps.events.emit({ type: 'sfx', name: 'till' });
     this.deps.syncFarm();
@@ -230,7 +249,7 @@ export class WorldActions {
     this.deps.changed();
   }
 
-  private water(): void {
+  private water(speed = 1): void {
     const index = this.targetTile();
     if (index === null) {
       this.toast('Stand by the farm plot to water', '#7a5f48');
@@ -253,7 +272,7 @@ export class WorldActions {
     }
     this.deps.state.stamina = spend.stamina;
     this.deps.state.farmTiles = after;
-    this.deps.avatar.startSwing();
+    this.deps.avatar.startSwing(speed);
     this.deps.particles.sparks(this.tilePoint(index).add(new THREE.Vector3(0, 0.4, 0)), '#9fd8ef', 8);
     this.deps.events.emit({ type: 'sfx', name: 'water' });
     this.deps.syncFarm();
@@ -285,8 +304,8 @@ export class WorldActions {
   // Gathering
   // -------------------------------------------------------------------------
 
-  private swing(tool: 'axe' | 'pickaxe'): void {
-    this.deps.avatar.startSwing();
+  private swing(tool: 'axe' | 'pickaxe', speed = 1): void {
+    this.deps.avatar.startSwing(speed);
     const node = this.deps.gather.nearest(this.deps.player.position, this.deps.player.facing);
     if (!node) return;
 
@@ -313,6 +332,7 @@ export class WorldActions {
     }
 
     this.deps.state.stamina = spend.stamina;
+    this.deps.changed();
     const hitPoint = node.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
     if (tool === 'axe') {
       this.deps.particles.chips(hitPoint);
@@ -329,7 +349,6 @@ export class WorldActions {
       }
       this.deps.events.emit({ type: 'inventory', inventory: this.deps.state.inventory });
       this.deps.events.emit({ type: 'sfx', name: 'pickup' });
-      this.deps.changed();
     }
   }
 

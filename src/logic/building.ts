@@ -6,6 +6,7 @@
 import {
   BUILDINGS,
   COTTAGE_UPGRADE_COSTS,
+  ITEM_NAMES,
   canAfford,
   costEntries,
   payCost,
@@ -182,7 +183,8 @@ export function upgradeCottage(tier: CottageTier, wallet: Wallet): CottageUpgrad
 }
 
 export function describeCost(cost: Cost): string {
-  const parts = [`${cost.gold} gold`];
-  for (const [item, count] of costEntries(cost)) parts.push(`${count} ${item}`);
-  return parts.join(', ');
+  const parts: string[] = [];
+  if (cost.gold > 0) parts.push(`${cost.gold} gold`);
+  for (const [item, count] of costEntries(cost)) parts.push(`${count} ${ITEM_NAMES[item] ?? item}`);
+  return parts.length > 0 ? parts.join(', ') : 'free';
 }

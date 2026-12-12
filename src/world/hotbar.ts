@@ -14,19 +14,44 @@ export type HotbarTool = ToolId | 'hoe';
 export interface HotbarEntry {
   id: string;
   label: string;
+  /** Compact slot label; the full label stays in the tooltip. */
+  short?: string;
   kind: HotbarKind;
   tool?: HotbarTool;
   item?: ItemId;
 }
 
+/** Short names that fit the narrow hotbar slots. */
+const SHORT_NAMES: Partial<Record<string, string>> = {
+  berry: 'Berries',
+  mushroom: 'Mushroom',
+  trailSnack: 'Snack',
+  turnip: 'Turnip',
+  wheat: 'Wheat',
+  strawberry: 'Strawb.',
+  sweetCorn: 'Corn',
+  pumpkin: 'Pumpkin',
+  goldenMelon: 'Melon',
+};
+
 export const HOTBAR_SLOTS: readonly HotbarEntry[] = [
-  { id: 'axe', label: 'Axe', kind: 'tool', tool: 'axe' },
-  { id: 'pickaxe', label: 'Pickaxe', kind: 'tool', tool: 'pickaxe' },
-  { id: 'hoe', label: 'Hoe', kind: 'tool', tool: 'hoe' },
-  { id: 'wateringCan', label: 'Watering Can', kind: 'tool', tool: 'wateringCan' },
-  { id: 'seed', label: 'Turnip Seeds', kind: 'seed', item: 'turnipSeed' },
-  { id: 'berry', label: 'Wild Berry', kind: 'food', item: 'berry' },
+  { id: 'axe', label: 'Axe', short: 'Axe', kind: 'tool', tool: 'axe' },
+  { id: 'pickaxe', label: 'Pickaxe', short: 'Pick', kind: 'tool', tool: 'pickaxe' },
+  { id: 'hoe', label: 'Hoe', short: 'Hoe', kind: 'tool', tool: 'hoe' },
+  { id: 'wateringCan', label: 'Watering Can', short: 'Can', kind: 'tool', tool: 'wateringCan' },
+  { id: 'seed', label: 'Turnip Seeds', short: 'Seeds', kind: 'seed', item: 'turnipSeed' },
+  { id: 'berry', label: 'Wild Berry', short: 'Berries', kind: 'food', item: 'berry' },
 ] as const;
+
+/** Compact name for an item, or undefined when it has no short form. */
+export function shortNameFor(item: ItemId): string | undefined {
+  return SHORT_NAMES[item];
+}
+
+/** Compact name for the seed slot of a crop. */
+export function seedShortName(crop: CropId): string {
+  return SHORT_NAMES[crop] ?? CROPS[crop].name;
+}
 
 /** Index of the seed slot, used when a new seed is picked. */
 export const SEED_SLOT = 4;
@@ -74,8 +99,22 @@ export class Hotbar {
 
   get current(): HotbarEntry {
     const entry = HOTBAR_SLOTS[this.selectedIndex] ?? HOTBAR_SLOTS[0]!;
-    if (entry.kind === 'seed') return { ...entry, item: seedId(this.selectedSeed), label: `${CROPS[this.selectedSeed].name} Seeds` };
-    if (entry.kind === 'food') return { ...entry, item: this.selectedFood, label: ITEM_NAMES[this.selectedFood] ?? entry.label };
+    if (entry.kind === 'seed') {
+      return {
+        ...entry,
+        item: seedId(this.selectedSeed),
+        label: `${CROPS[this.selectedSeed].name} Seeds`,
+        short: SHORT_NAMES[this.selectedSeed] ?? CROPS[this.selectedSeed].name,
+      };
+    }
+    if (entry.kind === 'food') {
+      return {
+        ...entry,
+        item: this.selectedFood,
+        label: ITEM_NAMES[this.selectedFood] ?? entry.label,
+        short: SHORT_NAMES[this.selectedFood] ?? ITEM_NAMES[this.selectedFood] ?? entry.short,
+      };
+    }
     return entry;
   }
 

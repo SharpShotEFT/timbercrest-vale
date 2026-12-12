@@ -15,6 +15,7 @@ import {
 } from '../logic/data';
 import { buyColor, buyCosmetic, catalogByCategory, equipCosmetic, isEquipped, isUnlocked, setColor, swatchFor } from '../logic/cosmetics';
 import type { GameState } from '../logic/state';
+import type { GameEvents } from '../world/events';
 import { el } from './dom';
 import { AvatarPreview } from './avatarPreview';
 import { openModal, tabRow, type ModalShell } from './modal';
@@ -23,6 +24,7 @@ type LinaTab = CosmeticCategory | 'colors';
 
 export interface LinaDeps {
   state: GameState;
+  events: GameEvents;
   changed(): void;
   onClose(): void;
   onLookChanged(): void;
@@ -187,6 +189,7 @@ export class LinaShop {
     }
     state.gold = result.gold;
     state.cosmetics = result.cosmetics;
+    this.deps.events.emit({ type: 'sfx', name: 'coin' });
     this.afterLookChange();
     this.toast(`Bought ${def.name}`);
     this.render();
@@ -216,6 +219,7 @@ export class LinaShop {
       }
       state.gold = bought.gold;
       state.cosmetics = bought.cosmetics;
+      this.deps.events.emit({ type: 'sfx', name: 'coin' });
       this.toast(`Bought ${swatch.name}`);
     }
     const applied = setColor(state.cosmetics, slot, id);

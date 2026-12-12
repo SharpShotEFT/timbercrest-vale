@@ -34,6 +34,7 @@ export class PlayerAvatar {
   private readonly outfitMaterial = new THREE.MeshLambertMaterial({ color: OUTFIT_FALLBACK, flatShading: true });
   private tool: THREE.Group | null = null;
   private swingProgress: number | null = null;
+  private swingSpeed = 1;
   private walkPhase = 0;
   private idleTime = 0;
 
@@ -176,8 +177,10 @@ export class PlayerAvatar {
     this.toolSocket.add(mesh);
   }
 
-  startSwing(): void {
+  /** Starts the swing arc; `speed` is the tool's swing-speed multiplier. */
+  startSwing(speed = 1): void {
     this.swingProgress = 0;
+    this.swingSpeed = speed;
   }
 
   get swinging(): boolean {
@@ -199,7 +202,7 @@ export class PlayerAvatar {
       this.leftArm.rotation.x = idleSwing;
       this.rightArm.rotation.z = 0;
     } else {
-      this.swingProgress += dt * 3.2;
+      this.swingProgress += dt * 3.2 * this.swingSpeed;
       if (this.swingProgress >= 1) {
         this.swingProgress = null;
         this.rightArm.rotation.x = 0;

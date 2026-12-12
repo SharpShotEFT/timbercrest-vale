@@ -58,6 +58,15 @@ describe('hotbar seed and food slots', () => {
     hotbar.setSeed('strawberry');
     expect(hotbar.current.item).toBe('strawberrySeed');
     expect(hotbar.current.label).toBe('Strawberry Seeds');
+    expect(hotbar.current.short).toBe('Strawb.');
+  });
+
+  it('gives narrow slots short labels while keeping the full name', () => {
+    const hotbar = new Hotbar();
+    expect(hotbar.select(3).short).toBe('Can');
+    expect(hotbar.select(3).label).toBe('Watering Can');
+    expect(hotbar.select(5).short).toBe('Berries');
+    expect(hotbar.select(5).label).toBe('Wild Berry');
   });
 
   it('cycles the food slot and keeps a stable entry when nothing is owned', () => {

@@ -4,6 +4,7 @@ import {
   canPlace,
   cellsOf,
   cottageUpgradeCost,
+  describeCost,
   footprintOf,
   placeBuilding,
   refundFor,
@@ -20,6 +21,14 @@ function wallet(overrides: Partial<Wallet> = {}): Wallet {
 
 beforeEach(() => {
   resetBuildingIds();
+});
+
+describe('cost text', () => {
+  it('omits zero gold and names items for people, not as raw keys', () => {
+    expect(describeCost({ gold: 0, items: { wood: 4, ironOre: 2 } })).toBe('4 Wood, 2 Iron Ore');
+    expect(describeCost({ gold: 30, items: { crystalShard: 1 } })).toBe('30 gold, 1 Crystal Shard');
+    expect(describeCost({ gold: 12, items: {} })).toBe('12 gold');
+  });
 });
 
 describe('footprints', () => {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { defaultCosmetics } from '../src/logic/data';
 import { CollisionWorld, overlaps, pushOut } from '../src/world/collision';
 import { Hotbar, HOTBAR_SLOTS } from '../src/world/hotbar';
-import { BUILD_CELL, insideIsland, zoneAt } from '../src/world/constants';
+import { BUILD_CELL, BUILD_AREA, FARM_ORIGIN, FARM_TILE, insideIsland, inHomestead, zoneAt } from '../src/world/constants';
 import { quarryHeightAt } from '../src/world/terrain';
 import { groundDisc } from '../src/world/materials';
 import { buildStructureMesh } from '../src/world/buildings';
@@ -110,6 +110,23 @@ describe('world layout', () => {
     expect(insideIsland(50, 50)).toBe(false);
   });
 
+  it('counts the whole build grid as homestead, apart from the farm plot', () => {
+    // The southern rows of the grid sit outside the zone circle.
+    expect(zoneAt(BUILD_AREA.maxX, BUILD_AREA.maxZ)).toBeNull();
+    for (const [x, z] of [
+      [BUILD_AREA.minX, BUILD_AREA.minZ],
+      [BUILD_AREA.maxX, BUILD_AREA.maxZ],
+      [BUILD_AREA.minX, BUILD_AREA.maxZ],
+      [BUILD_AREA.maxX, BUILD_AREA.minZ],
+    ] as const) {
+      expect(inHomestead(x, z)).toBe(true);
+    }
+    expect(inHomestead(-30, 25)).toBe(true);
+    expect(inHomestead(0, 0)).toBe(false);
+    // The farm plot is its own homestead area and never inside the build grid.
+    expect(BUILD_AREA.minZ).toBeGreaterThan(FARM_ORIGIN.z + 6 * FARM_TILE);
+  });
+
   it('places a ground disc at the centre it is given', () => {
     const atMarket = groundDisc(13, '#a9a29a', { x: 28, z: 25, y: 0.02 });
     expect([atMarket.position.x, atMarket.position.y, atMarket.position.z]).toEqual([28, 0.02, 25]);
@@ -126,6 +143,17 @@ describe('world layout', () => {
     const turned = new THREE.Box3().setFromObject(model.group).getSize(new THREE.Vector3());
     expect(turned.z).toBeGreaterThan(BUILD_CELL * 1.5);
     expect(turned.x).toBeLessThan(BUILD_CELL * 1.5);
+  });
+
+  it('finishes a swing sooner at a higher swing speed', () => {
+    const slow = new PlayerAvatar();
+    slow.startSwing(1);
+    slow.update(0.25, false, false);
+    expect(slow.swinging).toBe(true);
+    const fast = new PlayerAvatar();
+    fast.startSwing(1.5);
+    fast.update(0.25, false, false);
+    expect(fast.swinging).toBe(false);
   });
 
   it('wears outfit extras around the torso, not at the ankles', () => {

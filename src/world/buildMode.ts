@@ -20,7 +20,7 @@ import {
   upgradeCottage,
   type Rotation,
 } from '../logic/building';
-import { zoneAt } from './constants';
+import { inHomestead } from './constants';
 import { buildCellAt, buildCellCenter } from './farmMath';
 import { buildStructureMesh, type BuildingsManager } from './buildings';
 import type { GameState } from '../logic/state';
@@ -81,7 +81,7 @@ export class BuildMode {
       return;
     }
     const position = this.deps.player.position;
-    if (zoneAt(position.x, position.z) !== 'homestead') {
+    if (!inHomestead(position.x, position.z)) {
       this.deps.events.emit({ type: 'toast', message: 'You left the homestead - build mode closed' });
       this.exit();
       return;
@@ -104,7 +104,7 @@ export class BuildMode {
       return;
     }
     const position = this.deps.player.position;
-    if (zoneAt(position.x, position.z) !== 'homestead') {
+    if (!inHomestead(position.x, position.z)) {
       this.deps.events.emit({ type: 'toast', message: 'Build mode is only available at the homestead' });
       this.deps.floating.show(position, 'Build mode is only available at the homestead', '#7a5f48');
       return;

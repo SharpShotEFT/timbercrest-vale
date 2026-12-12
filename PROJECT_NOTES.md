@@ -116,9 +116,10 @@ Controls: WASD/arrows move (camera relative), Shift sprints, drag orbits the cam
 Part 3 turns the homestead into a working farm and building site. The hotbar now has six slots - Axe, Pickaxe, Hoe, Watering Can, Seeds and Food. Pressing the seed or food slot again cycles through the seeds or edible items in the pack.
 
 - **Farming**: the Hoe tills the tile you face, the seed slot plants the selected seed on tilled soil, and the Watering Can waters a square whose radius comes from the can tier (`wateringRadiusFor`). Watered soil darkens. Each of the six crops has its own sprout, leafy and ripe 3D model, and ripe crops glow. E harvests a ripe crop into the pack.
+- **Tool speed**: the equipped tool's `swingSpeed` (from its tier) speeds up the swing animation and shortens the cooldown between uses, so a better tool feels faster.
 - **Day ticks**: when the clock passes midnight, `dayTick` grows watered crops by one and dries the soil. Resting at the campfire or cottage restores stamina, advances every planted crop one cycle and plays a short fade.
 - **Shipping bin**: E opens a quick-sell panel that lists every sellable stack with its price and sells a whole stack (or everything) through `sellItem`.
-- **Build mode**: B toggles it inside the homestead only. The grid lights up, a green or red ghost follows the pointer, R rotates, number keys pick from `BUILD_PALETTE`, and a click places through `placeBuilding` (costs deducted, collider added). The Cottage entry upgrades the cottage in place with a transformation puff.
+- **Build mode**: B toggles it inside the homestead only - the homestead zone circle plus the build grid, so the grid's southern rows stay buildable. The grid lights up, a green or red ghost follows the pointer, R rotates, number keys pick from `BUILD_PALETTE`, and a click places through `placeBuilding` (costs deducted, collider added). The Cottage entry upgrades the cottage in place with a transformation puff.
 - **Prompts**: `game.getPrompt()` (also `window.__tv.getPrompt()`) returns the current pill text (`E Harvest Turnip`, `E Sell Goods`, `E Rest`, `E Talk to Bram`, `E Talk to Lina`, build hints), which the UI part renders.
 
 New files: `src/world/buildings.ts`, `src/world/buildMode.ts`, `src/world/farmMath.ts`, `src/ui/quickSell.ts`, `src/ui/fade.ts` and `tests/systems.test.ts`.
@@ -150,7 +151,7 @@ src/audio/audio.ts     procedural Web Audio sfx, river hush and birdsong
 - **Shops freeze the player.** While a shop modal is open, `game.update` drains queued input and skips movement and world actions; `Esc` closes the topmost panel.
 - **Hand-held tool updates.** After Bram upgrades a tool, `WorldActions.refreshTool()` rebuilds the mesh in the player's hand at the new tier.
 - **Live cosmetics.** Lina's buy/equip calls `PlayerAvatar.setLook`, which rebuilds the hat, back and outfit meshes on both the preview avatar and the world avatar.
-- **Audio.** Muted by default (`state.soundEnabled`), unlocked on the first gesture, and persisted like any other setting.
+- **Audio.** Muted by default (`state.soundEnabled`), unlocked on the first gesture, and persisted like any other setting. Shops emit the `coin` chime on a sale or purchase and the `upgrade` fanfare on an equipment upgrade.
 - **Persistence.** The existing versioned `save.ts` round trip is unchanged; autosave now runs every 10 in-game seconds of real time as well as after key actions and on `beforeunload`.
 
 ### Debug hook and `?shot=`

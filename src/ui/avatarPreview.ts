@@ -94,6 +94,8 @@ export class AvatarPreview {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    // The fit depends on the aspect, so re-frame after every size change.
+    this.frameAvatar();
   }
 
   private readonly loop = (now: number): void => {

@@ -37,6 +37,7 @@ import {
   type ToolStats,
 } from '../logic/shop';
 import type { GameState } from '../logic/state';
+import type { GameEvents } from '../world/events';
 import { el } from './dom';
 import { formatDelta, statBar } from './format';
 import { itemIcon, toolIcon } from './icons';
@@ -46,6 +47,7 @@ export type BramTab = 'sell' | 'seeds' | 'equipment';
 
 export interface BramDeps {
   state: GameState;
+  events: GameEvents;
   changed(): void;
   onClose(): void;
   onToolChanged(): void;
@@ -85,6 +87,8 @@ function statRows(before: ToolStats, after: ToolStats, keys: readonly StatKey[])
   const box = el('div', 'tv-stats');
   for (const delta of compareStats(before, after)) {
     if (!keys.includes(delta.key)) continue;
+    // A row that reads "0 -> 0" says nothing about this tool.
+    if (delta.before === 0 && delta.after === 0) continue;
     const row = el('div', 'tv-stat');
     const name = el(
       'span',
@@ -201,6 +205,7 @@ export class BramShop {
     }
     state.gold = result.wallet.gold;
     state.inventory = result.wallet.inventory;
+    this.deps.events.emit({ type: 'sfx', name: 'coin' });
     this.deps.changed();
     this.toast(`Sold ${count} ${ITEM_NAMES[item] ?? item}`);
     this.render();
@@ -250,6 +255,7 @@ export class BramShop {
     }
     state.gold = result.wallet.gold;
     state.inventory = result.wallet.inventory;
+    this.deps.events.emit({ type: 'sfx', name: 'coin' });
     this.deps.changed();
     this.toast(`Bought ${count} ${CROPS[crop].name} seeds`);
     this.render();
@@ -332,6 +338,7 @@ export class BramShop {
     state.gold = result.wallet.gold;
     state.inventory = result.wallet.inventory;
     state.tools[tool] = result.tier;
+    this.deps.events.emit({ type: 'sfx', name: 'upgrade' });
     this.deps.onToolChanged();
     this.deps.changed();
     this.toast(`${TOOL_NAMES[tool]} upgraded to ${TIER_NAMES[result.tier]}`);
@@ -348,6 +355,7 @@ export class BramShop {
     state.gold = result.wallet.gold;
     state.inventory = result.wallet.inventory;
     state.backpackLevel = result.level;
+    this.deps.events.emit({ type: 'sfx', name: 'upgrade' });
     this.deps.changed();
     this.toast('Your pack grew - more stamina');
     this.render();
@@ -363,6 +371,7 @@ export class BramShop {
     state.gold = result.wallet.gold;
     state.inventory = result.wallet.inventory;
     state.bootsLevel = result.level;
+    this.deps.events.emit({ type: 'sfx', name: 'upgrade' });
     this.deps.changed();
     this.toast('Your boots feel lighter');
     this.render();
