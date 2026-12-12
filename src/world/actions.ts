@@ -24,6 +24,7 @@ import { maxStaminaFor, statsFor } from '../logic/shop';
 import { eat, foodStamina, rest, spendStamina } from '../logic/stamina';
 import type { GameState } from '../logic/state';
 import { targetFarmTile, farmTileCenter } from './farmMath';
+import { zoneAt } from './constants';
 import type { Hotbar } from './hotbar';
 import type { GatherNodeManager } from './gatherNodes';
 import type { Forageables } from './forage';
@@ -127,6 +128,7 @@ export class WorldActions {
       else if (position.distanceTo(this.deps.market.bramPosition) < 3.4) text = 'E Talk to Bram';
       else if (position.distanceTo(this.deps.market.linaPosition) < 3.4) text = 'E Talk to Lina';
       else if (this.nearRest(position)) text = 'E Rest';
+      else if (zoneAt(position.x, position.z) === 'homestead') text = 'B Build';
     }
     if (text === this.prompt) return;
     this.prompt = text;

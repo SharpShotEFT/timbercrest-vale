@@ -123,6 +123,42 @@ Part 3 turns the homestead into a working farm and building site. The hotbar now
 
 New files: `src/world/buildings.ts`, `src/world/buildMode.ts`, `src/world/farmMath.ts`, `src/ui/quickSell.ts`, `src/ui/fade.ts` and `tests/systems.test.ts`.
 
+## UI, audio and persistence (part 4)
+
+Part 4 gives the valley its interface and sound. The UI reads the world through
+the `GameEvents` bus and the shared `GameState`; it never re-implements a rule.
+
+```
+src/ui/styles.css      design tokens (:root) and every panel style
+src/ui/ui.ts           mounts the HUD, drawer, palette and shops, wires the event bus
+src/ui/hud.ts          coins, stamina, day/time, zone pill, sound/map/bag buttons, hotbar, prompt pill
+src/ui/drawer.ts       right slide-in Inventory | Map panel (2D canvas map with player arrow)
+src/ui/buildPalette.ts build-mode cards replacing the hotbar, including the cottage transformation
+src/ui/shopBram.ts     Sell | Seeds | Equipment with before/after stat bars
+src/ui/shopLina.ts     Hats | Outfits | Back | Colors with the live 3D preview
+src/ui/avatarPreview.ts a second small WebGL renderer showing the real avatar rig, turning
+src/ui/modal.ts        shared shop modal shell and tab row
+src/ui/toasts.ts       top-centre feedback stack
+src/ui/icons.ts        inline SVG icons for items, tools, buildings and HUD buttons
+src/ui/format.ts       pure display helpers (prompt split, clock, stat bars), unit tested
+src/ui/touchControls.ts mobile joystick and action buttons (styled by styles.css)
+src/ui/quickSell.ts     shipping-bin panel
+src/audio/audio.ts     procedural Web Audio sfx, river hush and birdsong
+```
+
+- **HUD polling.** `GameUI.poll()` runs every 140 ms and patches text and bar widths only when a value changed; the event bus handles prompts, toasts, zone changes, builds, shop openings and sfx.
+- **Shops freeze the player.** While a shop modal is open, `game.update` drains queued input and skips movement and world actions; `Esc` closes the topmost panel.
+- **Hand-held tool updates.** After Bram upgrades a tool, `WorldActions.refreshTool()` rebuilds the mesh in the player's hand at the new tier.
+- **Live cosmetics.** Lina's buy/equip calls `PlayerAvatar.setLook`, which rebuilds the hat, back and outfit meshes on both the preview avatar and the world avatar.
+- **Audio.** Muted by default (`state.soundEnabled`), unlocked on the first gesture, and persisted like any other setting.
+- **Persistence.** The existing versioned `save.ts` round trip is unchanged; autosave now runs every 10 in-game seconds of real time as well as after key actions and on `beforeunload`.
+
+### Debug hook and `?shot=`
+
+`window.__tv` now also exposes `setScene(name)`, `openShop('bram' | 'lina')`, `closeAll()` and `advanceDays(n)`. Opening `?shot=<homestead|farm|gather|bram|lina>` swaps in an in-memory storage adapter (so nothing is persisted), stages a deterministic scene - fixed clock, staged pack, crops at all stages, cottage tiers, placed lanterns and fences, an iron pickaxe swing at a crystal, or an open shop modal - and points the camera along the player's heading. The screenshot part captures these five views.
+
+New tests: `tests/ui-format.test.ts` covers the pure prompt, clock and stat-bar helpers.
+
 ## Balance model
 
 A new player starts with 10 gold. The modeled starter loop (one pine per 55 seconds including travel) earns about 4.6 gold per minute, so the cheapest copper upgrade (55 gold) lands at roughly ten minutes of play, and the copper axe (60 gold) just after. Tests in `tests/shop.test.ts` guard that window so later parts can retune node values without losing it.

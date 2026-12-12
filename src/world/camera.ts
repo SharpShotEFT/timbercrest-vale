@@ -49,6 +49,19 @@ export class OrbitCamera {
     this.distance += (this.targetDistance - this.distance) * smooth;
   }
 
+  /** Jumps the smoothed camera to its target angles, used when staging a scene. */
+  snap(): void {
+    this.yaw = this.targetYaw;
+    this.pitch = this.targetPitch;
+    this.distance = this.targetDistance;
+  }
+
+  /** Points the camera in a heading (the logic convention: forward = (cos, sin)). */
+  setYaw(yaw: number): void {
+    this.yaw = yaw;
+    this.targetYaw = yaw;
+  }
+
   update(target: THREE.Vector3): void {
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * Math.cos(this.pitch),

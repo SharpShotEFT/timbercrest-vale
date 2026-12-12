@@ -5,6 +5,8 @@
 import type { GameState } from '../logic/state';
 import type { ZoneId } from './constants';
 
+export type ShotScene = 'homestead' | 'farm' | 'gather' | 'bram' | 'lina';
+
 export interface TvDebug {
   state: GameState;
   ready: boolean;
@@ -15,6 +17,11 @@ export interface TvDebug {
   step(seconds: number): void;
   /** The interaction prompt currently shown, or null. */
   getPrompt(): string | null;
+  /** Stages one of the deterministic ?shot= scenes. */
+  setScene(name: ShotScene | string): void;
+  openShop(shop: 'bram' | 'lina'): void;
+  closeAll(): void;
+  advanceDays(count: number): void;
 }
 
 declare global {
