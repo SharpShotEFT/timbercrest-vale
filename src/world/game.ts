@@ -529,7 +529,7 @@ export class TimbercrestGame {
     this.state.tools = { axe: 'iron', pickaxe: 'iron', wateringCan: 'copper' };
     this.state.backpackLevel = 1;
     this.setInventory({ wood: 18, stone: 9, copperOre: 5, ironOre: 2, crystalShard: 1 });
-    this.teleport(28, -36.4, -Math.PI / 2);
+    this.teleport(28, -37.9, -Math.PI / 2);
     this.actions.selectSlot(1);
     this.avatar.startSwing();
   }

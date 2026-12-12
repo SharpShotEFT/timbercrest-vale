@@ -2,7 +2,7 @@
 
 Timbercrest Vale is a cozy third-person 3D low-poly browser game about gathering, farming, building and shopping in a small island valley. It is written in TypeScript with Vite and three.js, and every model, texture and sound is generated procedurally in code.
 
-This repository is built in five parts. Part 1 delivered the scaffold and the complete pure game logic with its unit tests; part 2 (this state) adds the playable 3D world, the chibi player, the third-person camera, movement and collision, gathering, forage and touch controls. The UI, audio and screenshot parts extend it without rewriting the contracts below.
+The repository was built in five parts: pure game logic and tests, the 3D world and player, farming and building, the UI and audio, and finally the headless screenshot runner. All five are in place. The contracts below are the finished project's architecture.
 
 ## Layout
 
@@ -11,10 +11,10 @@ index.html            #app canvas host
 src/main.ts           boots straight into the world (no title screen)
 src/logic/            pure, DOM-free and three-free game logic
 src/world/            three.js scene, terrain, zones, props, player, camera, input, collision, effects, day cycle
-src/ui/               DOM overlays; the touch joystick lives here until the HUD part
-src/audio/            procedural Web Audio (later parts)
+src/ui/               DOM overlays: HUD, hotbar, drawers, shop modals, touch controls and styles
+src/audio/            procedural Web Audio sfx, river hush and birdsong
 tests/                vitest suites for src/logic and the pure world helpers
-scripts/screenshots.mjs  headless capture of the ?shot= views (stub until the screenshot part)
+scripts/screenshots.mjs  headless capture of the ?shot= views into screenshots/
 ```
 
 `src/logic` never imports from `src/world`, `src/ui`, `src/audio` or three.js, and never touches the DOM. World and UI code read from it and mirror its results into meshes and panels; all rules live here.
@@ -155,10 +155,30 @@ src/audio/audio.ts     procedural Web Audio sfx, river hush and birdsong
 
 ### Debug hook and `?shot=`
 
-`window.__tv` now also exposes `setScene(name)`, `openShop('bram' | 'lina')`, `closeAll()` and `advanceDays(n)`. Opening `?shot=<homestead|farm|gather|bram|lina>` swaps in an in-memory storage adapter (so nothing is persisted), stages a deterministic scene - fixed clock, staged pack, crops at all stages, cottage tiers, placed lanterns and fences, an iron pickaxe swing at a crystal, or an open shop modal - and points the camera along the player's heading. The screenshot part captures these five views.
+`window.__tv` now also exposes `setScene(name)`, `openShop('bram' | 'lina')`, `closeAll()` and `advanceDays(n)`. Opening `?shot=<homestead|farm|gather|bram|lina>` swaps in an in-memory storage adapter (so nothing is persisted), stages a deterministic scene - fixed clock, staged pack, crops at all stages, cottage tiers, placed lanterns and fences, an iron pickaxe swing at a crystal, or an open shop modal - and points the camera along the player's heading. `scripts/screenshots.mjs` captures these five views.
 
 New tests: `tests/ui-format.test.ts` covers the pure prompt, clock and stat-bar helpers.
 
+## Screenshots (part 5)
+
+`npm run screenshots` runs `scripts/screenshots.mjs`. It starts `vite preview` on the built `dist/` at `127.0.0.1:4179`, launches headless Chromium (the cached Playwright build, `/usr/bin/google-chrome` as fallback, or `PLAYWRIGHT_CHROMIUM_PATH`) with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`, and opens each `?shot=` scene at 1280x720.
+
+For every scene it waits for `window.__tv.ready`, checks the subject is really on screen (the Homestead zone pill, planted crops at several stages plus placed buildings, the quarry with the iron pickaxe, Bram's stat bars, Lina's preview canvas and cosmetic tiles), then captures the PNG. The PNG is decoded in the script and rejected when pixel variance or the colour count says it is blank or near-uniform. Any console error or page error fails the run. Output is committed in `screenshots/`:
+
+```
+01-homestead.png    opening homestead sightline
+02-farm-build.png   crops, cottage, lanterns and fences
+03-gathering.png    iron pickaxe swing at the quarry crystals
+04-bram-shop.png    Bram's equipment tab with stat comparison bars
+05-lina-boutique.png Lina's shop with the live avatar preview
+```
+
+## Known issues
+
+- The production bundle is one 730 kB chunk (about 190 kB gzipped) and Vite warns about the 500 kB limit. The game loads it in one go, so there is no functional problem, but code splitting would trim the first load.
+- Screenshots need a Chromium binary. The script looks in the Playwright cache, then the system Chrome paths; elsewhere set `PLAYWRIGHT_CHROMIUM_PATH`.
+- The audio context starts on the first click or key press, as browser autoplay rules require, so the first sound may follow a short silence.
+
 ## Balance model
 
-A new player starts with 10 gold. The modeled starter loop (one pine per 55 seconds including travel) earns about 4.6 gold per minute, so the cheapest copper upgrade (55 gold) lands at roughly ten minutes of play, and the copper axe (60 gold) just after. Tests in `tests/shop.test.ts` guard that window so later parts can retune node values without losing it.
+A new player starts with 10 gold. The modeled starter loop (one pine per 55 seconds including travel) earns about 4.6 gold per minute, so the cheapest copper upgrade (55 gold) lands at roughly ten minutes of play, and the copper axe (60 gold) just after. Tests in `tests/shop.test.ts` guard that window so later changes can retune node values without losing it.

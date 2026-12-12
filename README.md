@@ -55,10 +55,14 @@ npm run typecheck    # tsc --noEmit (strict)
 npm test             # vitest run
 npm run build        # typecheck + production build into dist/
 npm run preview      # serve the built dist/
-npm run screenshots  # headless capture of the ?shot= views (filled in by the screenshot part)
+npm run screenshots  # headless capture of the ?shot= views into screenshots/
 ```
 
 `vite.config.ts` uses `base: './'`, so `dist/` works standalone from any path or sub-path.
+
+## Screenshots
+
+Five rendered views are committed in `screenshots/`: the opening homestead sightline, the farm with crops and built structures, gathering at the quarry, Bram's equipment shop and Lina's boutique with the live avatar preview. Regenerate them with `npm run build && npm run screenshots`; the runner serves `dist/`, drives headless Chromium with software WebGL, and refuses a blank or near-uniform image or any console error.
 
 ## Layout
 
