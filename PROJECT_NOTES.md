@@ -2,19 +2,19 @@
 
 Timbercrest Vale is a cozy third-person 3D low-poly browser game about gathering, farming, building and shopping in a small island valley. It is written in TypeScript with Vite and three.js, and every model, texture and sound is generated procedurally in code.
 
-This repository is built in five parts. Part 1 (this state) delivers the scaffold and the complete pure game logic with its unit tests; the world, UI, audio and screenshot parts extend it without rewriting the contracts below.
+This repository is built in five parts. Part 1 delivered the scaffold and the complete pure game logic with its unit tests; part 2 (this state) adds the playable 3D world, the chibi player, the third-person camera, movement and collision, gathering, forage and touch controls. The UI, audio and screenshot parts extend it without rewriting the contracts below.
 
 ## Layout
 
 ```
 index.html            #app canvas host
-src/main.ts           boots into the world (placeholder scene in part 1)
+src/main.ts           boots straight into the world (no title screen)
 src/logic/            pure, DOM-free and three-free game logic
-src/world/            three.js scene, terrain, zones, player, camera, input, collision, effects, day cycle (later parts)
-src/ui/               DOM HUD, hotbar, drawers, shop modals, touch controls, styles (later parts)
+src/world/            three.js scene, terrain, zones, props, player, camera, input, collision, effects, day cycle
+src/ui/               DOM overlays; the touch joystick lives here until the HUD part
 src/audio/            procedural Web Audio (later parts)
-tests/                vitest suites for src/logic
-scripts/screenshots.mjs  headless capture of the ?shot= views (stub in part 1)
+tests/                vitest suites for src/logic and the pure world helpers
+scripts/screenshots.mjs  headless capture of the ?shot= views (stub until the screenshot part)
 ```
 
 `src/logic` never imports from `src/world`, `src/ui`, `src/audio` or three.js, and never touches the DOM. World and UI code read from it and mirror its results into meshes and panels; all rules live here.
@@ -72,6 +72,41 @@ Static data and helpers: `ToolTier`, `TOOL_TIERS`, `TIER_ORDER`, `tierAtLeast`, 
 
 ### `save.ts`
 `SAVE_KEY`, `StorageAdapter`, `memoryStorage`, `serialize`, `deserialize`, `saveGame`, `loadGame`, `clearSave`.
+
+## World layer (part 2)
+
+`src/world` builds the playable valley and reads every rule from `src/logic`; it never re-implements one.
+
+```
+game.ts            boots renderer, scene, modules, player and the clamped-dt loop
+constants.ts       world size, four zones, bridges, farm/build grid origins, quarry, palette
+terrain.ts         island ground, beach, paths, windmill hill, quarry terraces, heightAt
+collision.ts       circle/AABB collision and island bounds (pure, unit tested)
+river.ts           water ribbon, banks, sparkles, footbridges
+materials.ts       cached flat-shaded materials and seeded random
+sky.ts             day cycle, sun, hemisphere light, fog, drifting clouds
+trees.ts           pine/birch/ancient oak models, instanced swaying groves, harvestable trunks
+rocks.ts           stone/copper/iron/crystal boulders on the quarry terraces
+forage.ts          berry bushes and mushrooms with regrow
+market.ts          plaza, fountain, bunting, both stalls, signs, shopkeepers, clock tower
+homestead.ts       farm plot mirror, build grid, shipping bin, campfire, cottage tiers
+landmarks.ts       the windmill on its hill
+player.ts          chibi avatar rig, cosmetics attach points, tool socket, walk/swing animation
+cosmeticsMeshes.ts hats, outfits and back accessories from primitives
+toolMeshes.ts      axe/pickaxe/watering can models coloured by tier
+camera.ts          smoothed third-person orbit camera
+input.ts           keyboard, pointer drag, wheel and queued actions
+playerController.ts camera-relative movement, sprint, collision sliding, ground height
+gatherNodes.ts     live node state, wobble, regrow animation, nearest-node query
+actions.ts         tool swings, stamina, drops, forage, shop and rest interactions
+particles.ts       pooled wood chips, sparks, pollen and fireflies
+feedback.ts        floating world-space text
+events.ts          typed world-to-UI event bus
+hotbar.ts          the six-slot hotbar model (pure, unit tested)
+debug.ts           the window.__tv shape
+```
+
+Controls: WASD/arrows move (camera relative), Shift sprints, drag orbits the camera, the wheel zooms, Space/F/left-click use the hotbar item, E interacts, 1-6 switch slots. Touch devices get a joystick and Use/E/B/M buttons. `window.__tv` exposes `state`, `teleport(x, z, yaw?)`, `step(seconds)`, `zone`, `player` and `ready` for smoke tests and screenshots.
 
 ## Balance model
 

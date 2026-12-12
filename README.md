@@ -21,10 +21,12 @@ npm run screenshots
 ## Layout
 
 - `src/logic/` - pure, DOM-free and three-free game logic (data, gathering, farming, building, shop, cosmetics, stamina, state, save).
-- `src/main.ts` - boots straight into the playable world (a placeholder three.js scene until the world part).
-- `tests/` - vitest suites for the pure logic.
+- `src/main.ts` - boots straight into the playable world, with no title screen.
+- `src/world/` - the island, zones and props, the chibi player, camera, input, collision, gathering and the day cycle.
+- `src/ui/` - DOM overlays; currently the mobile touch joystick.
+- `tests/` - vitest suites for the pure logic and the pure world helpers.
 - `scripts/screenshots.mjs` - headless screenshot capture for the `?shot=` views.
 
-Later parts add `src/world/` (scene, terrain, zones, props, player, camera, input, collision, effects, day cycle), `src/ui/` (DOM HUD, hotbar, drawers, shop modals, touch controls, styles) and `src/audio/` (procedural Web Audio).
+Later parts add the full HUD and shop modals in `src/ui/`, procedural audio in `src/audio/`, and the committed screenshots.
 
 See `PROJECT_NOTES.md` for the logic API map and conventions.
